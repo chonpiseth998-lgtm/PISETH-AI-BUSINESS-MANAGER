@@ -1,166 +1,236 @@
+
 package com.piseth.businessmanager
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.Income
 import com.piseth.businessmanager.data.Expense
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val ReportGold = Color(0xFFD6AD55)
+private val ReportGreen = Color(0xFF4CAF50)
+private val ReportRed = Color(0xFFE57373)
+private val ReportPanel = Color(0xFF151922)
 
 @Composable
 fun BusinessReportsScreen(
     incomes: List<Income>,
     expenses: List<Expense>
 ) {
-    var reportType by remember { mutableStateOf("Daily") }
+    var selectedPeriod by remember { mutableStateOf("Daily") }
 
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
 
-    val filteredIncomes = incomes.filter {
+    val filteredIncome = incomes.filter {
         val date = Instant.ofEpochMilli(it.createdAt)
             .atZone(zone).toLocalDate()
 
-        if (reportType == "Daily") {
-            date == today
-        } else {
-            date.year == today.year &&
-                date.month == today.month
-        }
+        if (selectedPeriod == "Daily") date == today
+        else date.year == today.year && date.month == today.month
     }
 
-    val filteredExpenses = expenses.filter {
+    val filteredExpense = expenses.filter {
         val date = Instant.ofEpochMilli(it.createdAt)
             .atZone(zone).toLocalDate()
 
-        if (reportType == "Daily") {
-            date == today
-        } else {
-            date.year == today.year &&
-                date.month == today.month
-        }
+        if (selectedPeriod == "Daily") date == today
+        else date.year == today.year && date.month == today.month
     }
 
-    val totalIncome = filteredIncomes.sumOf { it.amount }
-    val totalExpense = filteredExpenses.sumOf { it.amount }
+    val totalIncome = filteredIncome.sumOf { it.amount }
+    val totalExpense = filteredExpense.sumOf { it.amount }
     val profit = totalIncome - totalExpense
 
-    val dateText = if (reportType == "Daily") {
-        today.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-    } else {
-        today.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
-    }
+    val expenseRatio = if (totalIncome > 0) {
+        totalExpense / totalIncome * 100
+    } else 0.0
+
+    val maxValue = maxOf(totalIncome, totalExpense, 1.0)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .background(Color(0xFF090B10))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
             "Business Reports",
-            style = MaterialTheme.typography.headlineSmall,
+            color = ReportGold,
+            fontSize = 23.sp,
             fontWeight = FontWeight.Bold
         )
 
-        Text(
-            "របាយការណ៍អាជីវកម្ម",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = reportType == "Daily",
-                onClick = { reportType = "Daily" },
-                label = { Text("Daily / ប្រចាំថ្ងៃ") }
-            )
-
-            FilterChip(
-                selected = reportType == "Monthly",
-                onClick = { reportType = "Monthly" },
-                label = { Text("Monthly / ប្រចាំខែ") }
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            listOf("Daily", "Monthly").forEach { period ->
+                FilterChip(
+                    selected = selectedPeriod == period,
+                    onClick = { selectedPeriod = period },
+                    label = { Text(period) }
+                )
+            }
         }
 
-        Text(
-            dateText,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+        ReportCard("Total Income / ចំណូល", totalIncome, ReportGreen)
+        ReportCard("Total Expense / ចំណាយ", totalExpense, ReportRed)
+
+        ReportCard(
+            if (profit >= 0) "Net Profit / ចំណេញ"
+            else "Net Loss / ខាត",
+            kotlin.math.abs(profit),
+            if (profit >= 0) ReportGreen else ReportRed
         )
 
-        ReportResultCard(
-            "Total Income / ចំណូលសរុប",
-            totalIncome,
-            MaterialTheme.colorScheme.primary
-        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = ReportPanel),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Income vs Expense",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-        ReportResultCard(
-            "Total Expense / ចំណាយសរុប",
-            totalExpense,
-            MaterialTheme.colorScheme.error
-        )
+                Spacer(Modifier.height(18.dp))
 
-        ReportResultCard(
-            "Profit & Loss / ចំណេញ និងខាត",
-            profit,
-            if (profit >= 0)
-                MaterialTheme.colorScheme.primary
-            else
-                MaterialTheme.colorScheme.error
-        )
+                ComparisonBar(
+                    label = "Income",
+                    value = totalIncome,
+                    maxValue = maxValue,
+                    color = ReportGreen
+                )
 
-        HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
 
-        Text(
-            "Transaction Summary",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
+                ComparisonBar(
+                    label = "Expense",
+                    value = totalExpense,
+                    maxValue = maxValue,
+                    color = ReportRed
+                )
+            }
+        }
 
-        Text("Income Records: ${filteredIncomes.size}")
-        Text("Expense Records: ${filteredExpenses.size}")
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = ReportPanel),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Financial Analysis",
+                    color = ReportGold,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
 
-        Text(
-            "This report uses recorded transaction dates.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    "Expense Ratio: ${String.format(Locale.US, "%.2f", expenseRatio)}%",
+                    color = Color.White
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    "Income Records: ${filteredIncome.size}",
+                    color = Color.LightGray
+                )
+
+                Text(
+                    "Expense Records: ${filteredExpense.size}",
+                    color = Color.LightGray
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun ReportResultCard(
+private fun ReportCard(
     title: String,
     amount: Double,
-    amountColor: androidx.compose.ui.graphics.Color
+    color: Color
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        colors = CardDefaults.cardColors(containerColor = ReportPanel),
+        shape = RoundedCornerShape(14.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-
+        Column(Modifier.padding(16.dp)) {
+            Text(title, color = Color.LightGray, fontSize = 14.sp)
+            Spacer(Modifier.height(6.dp))
             Text(
-                String.format(Locale.US, "$%,.2f", amount),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = amountColor
+                "$${String.format(Locale.US, "%,.2f", amount)}",
+                color = color,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComparisonBar(
+    label: String,
+    value: Double,
+    maxValue: Double,
+    color: Color
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, color = Color.White)
+            Text(
+                "$${String.format(Locale.US, "%,.2f", value)}",
+                color = color,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(Modifier.height(7.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(13.dp)
+                .background(
+                    Color(0xFF303641),
+                    RoundedCornerShape(10.dp)
+                )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(
+                        (value / maxValue).toFloat()
+                            .coerceIn(0f, 1f)
+                    )
+                    .fillMaxHeight()
+                    .background(color, RoundedCornerShape(10.dp))
             )
         }
     }
