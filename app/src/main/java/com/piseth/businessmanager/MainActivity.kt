@@ -304,9 +304,19 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                "Reports" -> ReportsScreen(
-                    padding, income, expense, outstandingDebt, money
-                )
+                // V4.0 BUSINESS REPORTS
+                "Reports" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        BusinessReportsScreen(
+                            incomes = incomes,
+                            expenses = expenses
+                        )
+                    }
+                }
 
                 "Financial" -> {
                     Box(
@@ -1280,7 +1290,8 @@ fun DebtItem(
 }
 
 // =================================
-// REPORTS SCREEN
+// OLD REPORTS SCREEN
+// រក្សាទុកសម្រាប់កុំឱ្យប៉ះពាល់កូដចាស់
 // =================================
 
 @Composable
