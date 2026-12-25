@@ -69,6 +69,9 @@ fun BusinessApp(dao: BusinessDao) {
     val debts by dao.getDebts()
         .collectAsState(initial = emptyList())
 
+    val customers by dao.getCustomers()
+        .collectAsState(initial = emptyList())
+
     val income = incomes.sumOf { it.amount }
     val expense = expenses.sumOf { it.amount }
 
@@ -210,15 +213,17 @@ fun BusinessApp(dao: BusinessDao) {
                 }
 
                 "Debts" -> DebtsScreen(
-                    padding,
-                    debts,
-                    money,
+                    padding = padding,
+                    debts = debts,
+                    customers = customers,
+                    money = money,
 
-                    onAdd = { name, amount ->
+                    onAdd = { customer, amount ->
                         scope.launch {
                             dao.insertDebt(
                                 Debt(
-                                    customerName = name,
+                                    customerName = customer.name,
+                                    customerId = customer.id,
                                     amount = amount
                                 )
                             )
@@ -463,13 +468,23 @@ fun RecordsScreen(
 fun DebtsScreen(
     padding: PaddingValues,
     debts: List<Debt>,
+    customers: List<Customer>,
     money: (Double) -> String,
-    onAdd: (String, Double) -> Unit,
+    onAdd: (Customer, Double) -> Unit,
     onPayment: (Long, Double) -> Unit
 ) {
 
-    var name by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
+    var selectedCustomer by remember {
+        mutableStateOf<Customer?>(null)
+    }
+
+    var showCustomerPicker by remember {
+        mutableStateOf(false)
+    }
+
+    var amount by remember {
+        mutableStateOf("")
+    }
 
     LazyColumn(
         Modifier
@@ -488,12 +503,48 @@ fun DebtsScreen(
                 fontWeight = FontWeight.Bold
             )
 
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("ឈ្មោះអតិថិជន") },
-                modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                "ជ្រើសរើសអតិថិជន",
+                fontWeight = FontWeight.Bold
             )
+
+            OutlinedButton(
+                onClick = {
+                    showCustomerPicker = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+
+                Icon(
+                    Icons.Default.Person,
+                    contentDescription = null
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    selectedCustomer?.name
+                        ?: "ជ្រើសរើសអតិថិជន"
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = null
+                )
+            }
+
+            selectedCustomer?.let { customer ->
+
+                Text(
+                    "លេខទូរស័ព្ទ: ${customer.phone.ifBlank { "មិនមាន" }}",
+                    color = Green,
+                    fontSize = 12.sp
+                )
+            }
 
             OutlinedTextField(
                 value = amount,
@@ -508,23 +559,34 @@ fun DebtsScreen(
             Button(
                 onClick = {
                     val value = amount.toDoubleOrNull()
+                    val customer = selectedCustomer
 
                     if (
-                        name.isNotBlank() &&
+                        customer != null &&
                         value != null &&
                         value > 0
                     ) {
-                        onAdd(name.trim(), value)
-                        name = ""
+                        onAdd(customer, value)
+                        selectedCustomer = null
                         amount = ""
                     }
                 },
+                enabled = selectedCustomer != null &&
+                    (amount.toDoubleOrNull() ?: 0.0) > 0.0,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("បន្ថែមបំណុល")
             }
 
-            Spacer(Modifier.height(10.dp))
+            if (customers.isEmpty()) {
+                Text(
+                    "សូមបន្ថែមអតិថិជនក្នុងផ្ទាំង Customers ជាមុនសិន។",
+                    color = Red,
+                    fontSize = 13.sp
+                )
+            }
+
+            Spacer(Modifier.height(15.dp))
 
             Text(
                 "បញ្ជីបំណុលអតិថិជន",
@@ -540,6 +602,93 @@ fun DebtsScreen(
                 onPayment = onPayment
             )
         }
+    }
+
+    if (showCustomerPicker) {
+
+        AlertDialog(
+            onDismissRequest = {
+                showCustomerPicker = false
+            },
+
+            title = {
+                Text("ជ្រើសរើសអតិថិជន")
+            },
+
+            text = {
+                if (customers.isEmpty()) {
+
+                    Text("មិនទាន់មានអតិថិជនទេ។ សូមបន្ថែមក្នុងផ្ទាំង Customers។")
+
+                } else {
+
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 350.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+
+                        items(
+                            customers,
+                            key = { it.id }
+                        ) { customer ->
+
+                            Card(
+                                onClick = {
+                                    selectedCustomer = customer
+                                    showCustomerPicker = false
+                                },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color.White
+                                )
+                            ) {
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = Navy
+                                    )
+
+                                    Spacer(Modifier.width(10.dp))
+
+                                    Column {
+                                        Text(
+                                            customer.name,
+                                            fontWeight = FontWeight.Bold
+                                        )
+
+                                        Text(
+                                            customer.phone.ifBlank {
+                                                "គ្មានលេខទូរស័ព្ទ"
+                                            },
+                                            fontSize = 12.sp,
+                                            color = Color.Gray
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showCustomerPicker = false
+                    }
+                ) {
+                    Text("បិទ")
+                }
+            }
+        )
     }
 }
 
@@ -580,6 +729,20 @@ fun DebtItem(
                 debt.customerName,
                 fontWeight = FontWeight.Bold
             )
+
+            if (debt.customerId != null) {
+                Text(
+                    "បានភ្ជាប់ជាមួយ Customer ID: ${debt.customerId}",
+                    color = Green,
+                    fontSize = 11.sp
+                )
+            } else {
+                Text(
+                    "បំណុលចាស់ - មិនទាន់ភ្ជាប់អតិថិជន",
+                    color = Color.Gray,
+                    fontSize = 11.sp
+                )
+            }
 
             InfoCard("បំណុលដើម", money(debt.amount), Navy)
             InfoCard("បានបង់", money(debt.paidAmount), Green)
