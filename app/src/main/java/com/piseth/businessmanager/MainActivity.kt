@@ -140,6 +140,7 @@ fun BusinessApp(dao: BusinessDao) {
                         "Debts",
                         "Customers",
                         "Reports",
+                        "AI Advisor",
                         "Financial",
                         "Backup"
                     )
@@ -156,6 +157,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Debts" -> Icons.Default.People
                                         "Customers" -> Icons.Default.Person
                                         "Reports" -> Icons.Default.BarChart
+                                        "AI Advisor" -> Icons.Default.AutoAwesome
                                         "Financial" -> Icons.Default.Calculate
                                         else -> Icons.Default.Backup
                                     },
@@ -170,6 +172,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Debts" -> "បំណុល"
                                         "Customers" -> "អតិថិជន"
                                         "Reports" -> "របាយការណ៍"
+                                        "AI Advisor" -> "AI Advisor"
                                         "Financial" -> "ហិរញ្ញវត្ថុ"
                                         else -> "Backup"
                                     },
@@ -312,6 +315,20 @@ fun BusinessApp(dao: BusinessDao) {
                             .padding(padding)
                     ) {
                         BusinessReportsScreen(
+                            incomes = incomes,
+                            expenses = expenses
+                        )
+                    }
+                }
+
+                // V5.0 AI BUSINESS ADVISOR
+                "AI Advisor" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        AIAdvisorScreen(
                             incomes = incomes,
                             expenses = expenses
                         )
@@ -1291,7 +1308,6 @@ fun DebtItem(
 
 // =================================
 // OLD REPORTS SCREEN
-// រក្សាទុកសម្រាប់កុំឱ្យប៉ះពាល់កូដចាស់
 // =================================
 
 @Composable
