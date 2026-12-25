@@ -1,118 +1,247 @@
 
-package com.piseth.businessmanager
+package com.piseth.businessmanager.data
 
 import android.content.Context
-import android.net.Uri
-import android.database.sqlite.SQLiteDatabase
-import com.piseth.businessmanager.data.BusinessDatabase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
+import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
 
-object DatabaseBackup {
+@Entity(tableName = "customers")
+data class Customer(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val name: String,
+    val phone: String = "",
+    val address: String = "",
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
 
-    suspend fun exportDatabase(
-        context: Context,
-        destinationUri: Uri
-    ) = withContext(Dispatchers.IO) {
+@Entity(tableName = "incomes")
+data class Income(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val amount: Double,
+    val category: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
 
-        val database = BusinessDatabase.getDatabase(context)
+@Entity(tableName = "expenses")
+data class Expense(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val title: String,
+    val amount: Double,
+    val category: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
 
-        val backupFile = File(
-            context.cacheDir,
-            "piseth_backup_temp.db"
-        )
+@Entity(
+    tableName = "debts",
+    indices = [Index(value = ["customerId"])]
+)
+data class Debt(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val customerName: String,
+    val amount: Double,
+    val paidAmount: Double = 0.0,
+    val dueDate: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val customerId: Long? = null
+)
 
-        if (backupFile.exists()) {
-            backupFile.delete()
+@Entity(
+    tableName = "payments",
+    indices = [Index(value = ["debtId"])]
+)
+data class Payment(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val debtId: Long,
+    val amount: Double,
+    val note: String = "",
+    val paidAt: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface BusinessDao {
+
+    // CUSTOMER
+    @Insert
+    suspend fun insertCustomer(customer: Customer): Long
+
+    @Update
+    suspend fun updateCustomer(customer: Customer)
+
+    @Delete
+    suspend fun deleteCustomer(customer: Customer)
+
+    @Query("SELECT * FROM customers ORDER BY createdAt DESC")
+    fun getCustomers(): Flow<List<Customer>>
+
+    @Query("SELECT * FROM customers WHERE id = :id LIMIT 1")
+    suspend fun getCustomerById(id: Long): Customer?
+
+    @Query("SELECT COUNT(*) FROM customers")
+    fun getCustomerCount(): Flow<Int>
+
+    // INCOME
+    @Insert
+    suspend fun insertIncome(income: Income): Long
+
+    @Update
+    suspend fun updateIncome(income: Income)
+
+    @Delete
+    suspend fun deleteIncome(income: Income)
+
+    @Query("SELECT * FROM incomes ORDER BY createdAt DESC")
+    fun getIncomes(): Flow<List<Income>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes")
+    fun getTotalIncome(): Flow<Double>
+
+    // EXPENSE
+    @Insert
+    suspend fun insertExpense(expense: Expense): Long
+
+    @Update
+    suspend fun updateExpense(expense: Expense)
+
+    @Delete
+    suspend fun deleteExpense(expense: Expense)
+
+    @Query("SELECT * FROM expenses ORDER BY createdAt DESC")
+    fun getExpenses(): Flow<List<Expense>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses")
+    fun getTotalExpense(): Flow<Double>
+
+    // DEBT
+    @Insert
+    suspend fun insertDebt(debt: Debt): Long
+
+    @Update
+    suspend fun updateDebt(debt: Debt)
+
+    @Delete
+    suspend fun deleteDebt(debt: Debt)
+
+    @Query("SELECT * FROM debts ORDER BY createdAt DESC")
+    fun getDebts(): Flow<List<Debt>>
+
+    @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
+    suspend fun getDebtById(debtId: Long): Debt?
+
+    @Query("SELECT * FROM debts WHERE customerId = :customerId ORDER BY createdAt DESC")
+    fun getDebtsByCustomer(customerId: Long): Flow<List<Debt>>
+
+    @Query("SELECT COALESCE(SUM(amount - paidAmount), 0) FROM debts")
+    fun getOutstandingDebt(): Flow<Double>
+
+    @Query("SELECT COUNT(*) FROM debts")
+    fun getDebtCount(): Flow<Int>
+
+    // PAYMENT
+    @Insert
+    suspend fun insertPayment(payment: Payment): Long
+
+    @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY paidAt DESC")
+    fun getPaymentsByDebt(debtId: Long): Flow<List<Payment>>
+
+    @Query("SELECT COUNT(*) FROM payments WHERE debtId = :debtId")
+    suspend fun getPaymentCountByDebt(debtId: Long): Int
+
+    // RECORD PAYMENT SAFELY
+    @Transaction
+    suspend fun recordPayment(payment: Payment): Long {
+
+        require(payment.amount > 0) {
+            "Payment amount must be greater than zero."
         }
 
-        val safePath = backupFile.absolutePath
-            .replace("'", "''")
+        val debt = getDebtById(payment.debtId)
+            ?: throw IllegalArgumentException("Debt not found.")
 
-        // Create a consistent SQLite snapshot.
-        database.openHelper.writableDatabase
-            .execSQL("VACUUM INTO '$safePath'")
+        val remaining = debt.amount - debt.paidAmount
 
-        if (!backupFile.exists() || backupFile.length() == 0L) {
-            throw IOException("Backup creation failed.")
+        require(payment.amount <= remaining) {
+            "Payment exceeds remaining debt."
         }
 
-        try {
-            val output = context.contentResolver
-                .openOutputStream(destinationUri, "w")
-                ?: throw IOException("Cannot open destination.")
+        val paymentId = insertPayment(payment)
 
-            output.use { stream ->
-                backupFile.inputStream().use { input ->
-                    input.copyTo(stream)
-                }
-            }
-        } finally {
-            backupFile.delete()
-        }
-    }
-
-    suspend fun validateBackup(
-        context: Context,
-        sourceUri: Uri
-    ): Boolean = withContext(Dispatchers.IO) {
-
-        val tempFile = File(
-            context.cacheDir,
-            "piseth_restore_check.db"
-        )
-
-        try {
-            val input = context.contentResolver
-                .openInputStream(sourceUri)
-                ?: return@withContext false
-
-            input.use { stream ->
-                tempFile.outputStream().use { output ->
-                    stream.copyTo(output)
-                }
-            }
-
-            if (!tempFile.exists() || tempFile.length() == 0L) {
-                return@withContext false
-            }
-
-            val checkDb = SQLiteDatabase.openDatabase(
-                tempFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY
+        updateDebt(
+            debt.copy(
+                paidAmount = debt.paidAmount + payment.amount
             )
+        )
 
-            checkDb.use { db ->
-                db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                    if (!cursor.moveToFirst()) {
-                        return@withContext false
-                    }
+        return paymentId
+    }
+}
 
-                    if (cursor.getString(0) != "ok") {
-                        return@withContext false
-                    }
-                }
+@Database(
+    entities = [
+        Customer::class,
+        Income::class,
+        Expense::class,
+        Debt::class,
+        Payment::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class BusinessDatabase : RoomDatabase() {
 
-                db.rawQuery("PRAGMA user_version", null).use { cursor ->
-                    if (!cursor.moveToFirst()) {
-                        return@withContext false
-                    }
+    abstract fun businessDao(): BusinessDao
 
-                    if (cursor.getInt(0) != 2) {
-                        return@withContext false
-                    }
-                }
+    companion object {
+
+        @Volatile
+        private var INSTANCE: BusinessDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                db.execSQL(
+                    "ALTER TABLE debts ADD COLUMN customerId INTEGER"
+                )
+
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_debts_customerId " +
+                    "ON debts(customerId)"
+                )
             }
+        }
 
-            true
+        fun getDatabase(context: Context): BusinessDatabase {
 
-        } catch (e: Exception) {
-            false
-        } finally {
-            tempFile.delete()
+            return INSTANCE ?: synchronized(this) {
+
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    BusinessDatabase::class.java,
+                    "piseth_business_manager.db"
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+
+        // CLOSE DATABASE BEFORE RESTORE
+        fun closeDatabase() {
+            synchronized(this) {
+                INSTANCE?.close()
+                INSTANCE = null
+            }
         }
     }
 }
