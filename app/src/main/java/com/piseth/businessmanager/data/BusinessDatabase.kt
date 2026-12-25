@@ -3,12 +3,11 @@ package com.piseth.businessmanager.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-// ===============================
 // CUSTOMER
-// ===============================
-
 @Entity(tableName = "customers")
 data class Customer(
     @PrimaryKey(autoGenerate = true)
@@ -20,10 +19,7 @@ data class Customer(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-// ===============================
 // INCOME
-// ===============================
-
 @Entity(tableName = "incomes")
 data class Income(
     @PrimaryKey(autoGenerate = true)
@@ -35,10 +31,7 @@ data class Income(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-// ===============================
 // EXPENSE
-// ===============================
-
 @Entity(tableName = "expenses")
 data class Expense(
     @PrimaryKey(autoGenerate = true)
@@ -50,11 +43,11 @@ data class Expense(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-// ===============================
 // DEBT
-// ===============================
-
-@Entity(tableName = "debts")
+@Entity(
+    tableName = "debts",
+    indices = [Index(value = ["customerId"])]
+)
 data class Debt(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -63,13 +56,11 @@ data class Debt(
     val paidAmount: Double = 0.0,
     val dueDate: Long = 0,
     val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val customerId: Long? = null
 )
 
-// ===============================
 // PAYMENT
-// ===============================
-
 @Entity(
     tableName = "payments",
     indices = [Index(value = ["debtId"])]
@@ -83,15 +74,11 @@ data class Payment(
     val paidAt: Long = System.currentTimeMillis()
 )
 
-// ===============================
 // BUSINESS DAO
-// ===============================
-
 @Dao
 interface BusinessDao {
 
     // CUSTOMER
-
     @Insert
     suspend fun insertCustomer(customer: Customer): Long
 
@@ -107,8 +94,10 @@ interface BusinessDao {
     @Query("SELECT COUNT(*) FROM customers")
     fun getCustomerCount(): Flow<Int>
 
-    // INCOME
+    @Query("SELECT * FROM customers WHERE id = :customerId LIMIT 1")
+    suspend fun getCustomerById(customerId: Long): Customer?
 
+    // INCOME
     @Insert
     suspend fun insertIncome(income: Income): Long
 
@@ -125,7 +114,6 @@ interface BusinessDao {
     fun getTotalIncome(): Flow<Double>
 
     // EXPENSE
-
     @Insert
     suspend fun insertExpense(expense: Expense): Long
 
@@ -142,7 +130,6 @@ interface BusinessDao {
     fun getTotalExpense(): Flow<Double>
 
     // DEBT
-
     @Insert
     suspend fun insertDebt(debt: Debt): Long
 
@@ -158,6 +145,9 @@ interface BusinessDao {
     @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
     suspend fun getDebtById(debtId: Long): Debt?
 
+    @Query("SELECT * FROM debts WHERE customerId = :customerId ORDER BY id DESC")
+    fun getDebtsByCustomer(customerId: Long): Flow<List<Debt>>
+
     @Query("""
         SELECT COALESCE(SUM(amount - paidAmount), 0)
         FROM debts
@@ -166,7 +156,6 @@ interface BusinessDao {
     fun getOutstandingDebt(): Flow<Double>
 
     // PAYMENT
-
     @Insert
     suspend fun insertPayment(payment: Payment): Long
 
@@ -183,11 +172,8 @@ interface BusinessDao {
     """)
     suspend fun updateDebtPaidAmount(debtId: Long, amount: Double)
 
-    // PAYMENT TRANSACTION
-
     @Transaction
     suspend fun recordPayment(payment: Payment): Long {
-
         require(payment.amount > 0.0) {
             "Payment must be greater than zero"
         }
@@ -202,17 +188,12 @@ interface BusinessDao {
         }
 
         val paymentId = insertPayment(payment)
-
-        updateDebtPaidAmount(
-            payment.debtId,
-            payment.amount
-        )
+        updateDebtPaidAmount(payment.debtId, payment.amount)
 
         return paymentId
     }
 
     // DASHBOARD SUMMARY
-
     @Query("SELECT COUNT(*) FROM debts WHERE amount > paidAmount")
     fun getUnpaidDebtCount(): Flow<Int>
 
@@ -223,10 +204,7 @@ interface BusinessDao {
     fun getExpenseCount(): Flow<Int>
 }
 
-// ===============================
 // DATABASE
-// ===============================
-
 @Database(
     entities = [
         Customer::class,
@@ -235,7 +213,7 @@ interface BusinessDao {
         Debt::class,
         Payment::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class BusinessDatabase : RoomDatabase() {
@@ -244,18 +222,28 @@ abstract class BusinessDatabase : RoomDatabase() {
 
     companion object {
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE debts ADD COLUMN customerId INTEGER"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_debts_customerId ON debts(customerId)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: BusinessDatabase? = null
 
         fun getDatabase(context: Context): BusinessDatabase {
-
             return INSTANCE ?: synchronized(this) {
-
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     BusinessDatabase::class.java,
                     "piseth_business_manager.db"
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also {
                         INSTANCE = it
