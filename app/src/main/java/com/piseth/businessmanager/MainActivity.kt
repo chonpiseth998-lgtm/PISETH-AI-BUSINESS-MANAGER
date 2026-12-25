@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager
 
 import android.os.Bundle
@@ -21,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.*
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 private val Navy = Color(0xFF101827)
@@ -217,13 +220,14 @@ fun BusinessApp(dao: BusinessDao) {
                     customers = customers,
                     money = money,
 
-                    onAdd = { customer, amount ->
+                    onAdd = { customer, amount, dueDate ->
                         scope.launch {
                             dao.insertDebt(
                                 Debt(
                                     customerName = customer.name,
                                     customerId = customer.id,
-                                    amount = amount
+                                    amount = amount,
+                                    dueDate = dueDate
                                 )
                             )
                         }
@@ -242,7 +246,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 )
 
-                // FIX: Apply Scaffold padding to Customer Screen
                 "Customers" -> {
                     Box(
                         modifier = Modifier
@@ -469,16 +472,17 @@ fun RecordsScreen(
 }
 
 // =================================
-// DEBTS SCREEN
+// DEBTS SCREEN WITH DUE DATE
 // =================================
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebtsScreen(
     padding: PaddingValues,
     debts: List<Debt>,
     customers: List<Customer>,
     money: (Double) -> String,
-    onAdd: (Customer, Double) -> Unit,
+    onAdd: (Customer, Double, Long) -> Unit,
     onPayment: (Long, Double) -> Unit
 ) {
 
@@ -492,6 +496,26 @@ fun DebtsScreen(
 
     var amount by remember {
         mutableStateOf("")
+    }
+
+    var showDatePicker by remember {
+        mutableStateOf(false)
+    }
+
+    var selectedDueDate by remember {
+        mutableStateOf<Long?>(null)
+    }
+
+    val datePickerState = rememberDatePickerState()
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    }
+
+    val overdueDebts = debts.filter {
+        it.dueDate > 0L &&
+        it.dueDate < System.currentTimeMillis() &&
+        it.paidAmount < it.amount
     }
 
     LazyColumn(
@@ -510,6 +534,43 @@ fun DebtsScreen(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
+
+            if (overdueDebts.isNotEmpty()) {
+
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFE5E5)
+                    )
+                ) {
+                    Column(
+                        Modifier.padding(14.dp)
+                    ) {
+
+                        Text(
+                            "⚠️ បំណុលហួសថ្ងៃសង",
+                            color = Red,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "មាន ${overdueDebts.size} កម្ចីកំពុងហួសថ្ងៃសង",
+                            color = Red
+                        )
+
+                        Text(
+                            "ទឹកប្រាក់នៅសល់៖ " +
+                                money(
+                                    overdueDebts.sumOf {
+                                        (it.amount - it.paidAmount)
+                                            .coerceAtLeast(0.0)
+                                    }
+                                ),
+                            color = Red,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
@@ -548,7 +609,9 @@ fun DebtsScreen(
             selectedCustomer?.let { customer ->
 
                 Text(
-                    "លេខទូរស័ព្ទ: ${customer.phone.ifBlank { "មិនមាន" }}",
+                    "លេខទូរស័ព្ទ: ${
+                        customer.phone.ifBlank { "មិនមាន" }
+                    }",
                     color = Green,
                     fontSize = 12.sp
                 )
@@ -564,23 +627,49 @@ fun DebtsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            OutlinedButton(
+                onClick = {
+                    showDatePicker = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+
+                Icon(
+                    Icons.Default.CalendarMonth,
+                    contentDescription = null
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    selectedDueDate?.let {
+                        "ថ្ងៃសង៖ ${dateFormat.format(Date(it))}"
+                    } ?: "ជ្រើសរើសថ្ងៃសងប្រាក់"
+                )
+            }
+
             Button(
                 onClick = {
                     val value = amount.toDoubleOrNull()
                     val customer = selectedCustomer
+                    val dueDate = selectedDueDate
 
                     if (
                         customer != null &&
                         value != null &&
-                        value > 0
+                        value > 0 &&
+                        dueDate != null
                     ) {
-                        onAdd(customer, value)
+                        onAdd(customer, value, dueDate)
+
                         selectedCustomer = null
                         amount = ""
+                        selectedDueDate = null
                     }
                 },
                 enabled = selectedCustomer != null &&
-                    (amount.toDoubleOrNull() ?: 0.0) > 0.0,
+                    (amount.toDoubleOrNull() ?: 0.0) > 0.0 &&
+                    selectedDueDate != null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("បន្ថែមបំណុល")
@@ -602,12 +691,50 @@ fun DebtsScreen(
             )
         }
 
-        items(debts, key = { it.id }) { debt ->
+        items(debts, key = { "debt_${it.id}" }) { debt ->
 
             DebtItem(
                 debt = debt,
                 money = money,
                 onPayment = onPayment
+            )
+        }
+    }
+
+    if (showDatePicker) {
+
+        DatePickerDialog(
+            onDismissRequest = {
+                showDatePicker = false
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        selectedDueDate =
+                            datePickerState.selectedDateMillis?.let {
+                                it + 86_400_000L - 1L
+                            }
+
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("យល់ព្រម")
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("បិទ")
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState
             )
         }
     }
@@ -626,7 +753,7 @@ fun DebtsScreen(
             text = {
                 if (customers.isEmpty()) {
 
-                    Text("មិនទាន់មានអតិថិជនទេ។ សូមបន្ថែមក្នុងផ្ទាំង Customers។")
+                    Text("មិនទាន់មានអតិថិជនទេ។")
 
                 } else {
 
@@ -637,7 +764,7 @@ fun DebtsScreen(
 
                         items(
                             customers,
-                            key = { it.id }
+                            key = { "customer_${it.id}" }
                         ) { customer ->
 
                             Card(
@@ -667,6 +794,7 @@ fun DebtsScreen(
                                     Spacer(Modifier.width(10.dp))
 
                                     Column {
+
                                         Text(
                                             customer.name,
                                             fontWeight = FontWeight.Bold
@@ -719,6 +847,15 @@ fun DebtItem(
         debt.amount - debt.paidAmount
     ).coerceAtLeast(0.0)
 
+    val isOverdue =
+        debt.dueDate > 0L &&
+        debt.dueDate < System.currentTimeMillis() &&
+        remaining > 0.0
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    }
+
     Card(
         colors = CardDefaults.cardColors(
             containerColor = Color.White
@@ -749,6 +886,42 @@ fun DebtItem(
                     "បំណុលចាស់ - មិនទាន់ភ្ជាប់អតិថិជន",
                     color = Color.Gray,
                     fontSize = 11.sp
+                )
+            }
+
+            if (debt.dueDate > 0L) {
+
+                Text(
+                    "ថ្ងៃកំណត់សង៖ ${
+                        dateFormat.format(Date(debt.dueDate))
+                    }",
+                    color = if (isOverdue) Red else Navy,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (isOverdue) {
+                    Text(
+                        "⚠️ ហួសថ្ងៃសង",
+                        color = Red,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else if (remaining <= 0.0) {
+                    Text(
+                        "បានទូទាត់រួច",
+                        color = Green,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text(
+                        "កំពុងរង់ចាំការសង",
+                        color = Green
+                    )
+                }
+
+            } else {
+                Text(
+                    "មិនទាន់កំណត់ថ្ងៃសង",
+                    color = Color.Gray
                 )
             }
 
@@ -783,6 +956,7 @@ fun DebtItem(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
+
                     Icon(
                         Icons.Default.Payments,
                         contentDescription = null
