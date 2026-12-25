@@ -30,7 +30,7 @@ private val Bg = Color(0xFFF4F6FA)
 private val Green = Color(0xFF16865B)
 private val Red = Color(0xFFC44848)
 
-private data class RecordRow(
+data class RecordRow(
     val title: String,
     val amount: Double,
     val isIncome: Boolean,
