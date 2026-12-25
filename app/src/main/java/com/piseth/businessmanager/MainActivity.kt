@@ -79,20 +79,10 @@ fun BusinessApp(dao: BusinessDao) {
     val records = remember(incomes, expenses) {
         (
             incomes.map {
-                RecordRow(
-                    it.title,
-                    it.amount,
-                    true,
-                    it.createdAt
-                )
+                RecordRow(it.title, it.amount, true, it.createdAt)
             } +
             expenses.map {
-                RecordRow(
-                    it.title,
-                    it.amount,
-                    false,
-                    it.createdAt
-                )
+                RecordRow(it.title, it.amount, false, it.createdAt)
             }
         ).sortedByDescending { it.createdAt }
     }
@@ -136,12 +126,15 @@ fun BusinessApp(dao: BusinessDao) {
             bottomBar = {
                 NavigationBar {
 
-                    listOf(
+                    val navigationItems = listOf(
                         "Home",
                         "Records",
                         "Debts",
+                        "Customers",
                         "Reports"
-                    ).forEach { item ->
+                    )
+
+                    navigationItems.forEach { item ->
 
                         NavigationBarItem(
                             selected = page == item,
@@ -153,6 +146,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Home" -> Icons.Default.Home
                                         "Records" -> Icons.Default.ReceiptLong
                                         "Debts" -> Icons.Default.People
+                                        "Customers" -> Icons.Default.Person
                                         else -> Icons.Default.BarChart
                                     },
                                     contentDescription = item
@@ -162,11 +156,13 @@ fun BusinessApp(dao: BusinessDao) {
                             label = {
                                 Text(
                                     when (item) {
-                                        "Home" -> "ទំព័រដើម"
+                                        "Home" -> "ដើម"
                                         "Records" -> "កំណត់ត្រា"
                                         "Debts" -> "បំណុល"
+                                        "Customers" -> "អតិថិជន"
                                         else -> "របាយការណ៍"
-                                    }
+                                    },
+                                    fontSize = 10.sp
                                 )
                             }
                         )
@@ -181,48 +177,44 @@ fun BusinessApp(dao: BusinessDao) {
             when (page) {
 
                 "Home" -> HomeScreen(
-                    padding = padding,
-                    income = income,
-                    expense = expense,
-                    debt = outstandingDebt,
-                    money = money,
-                    customerCount = 0
+                    padding,
+                    income,
+                    expense,
+                    outstandingDebt,
+                    money
                 )
 
                 "Records" -> RecordsScreen(
-                    padding = padding,
-                    records = records,
-                    money = money,
-                    onAdd = { title, amount, isIncome ->
+                    padding,
+                    records,
+                    money
+                ) { title, amount, isIncome ->
 
-                        scope.launch {
-
-                            if (isIncome) {
-                                dao.insertIncome(
-                                    Income(
-                                        title = title,
-                                        amount = amount
-                                    )
+                    scope.launch {
+                        if (isIncome) {
+                            dao.insertIncome(
+                                Income(
+                                    title = title,
+                                    amount = amount
                                 )
-                            } else {
-                                dao.insertExpense(
-                                    Expense(
-                                        title = title,
-                                        amount = amount
-                                    )
+                            )
+                        } else {
+                            dao.insertExpense(
+                                Expense(
+                                    title = title,
+                                    amount = amount
                                 )
-                            }
+                            )
                         }
                     }
-                )
+                }
 
                 "Debts" -> DebtsScreen(
-                    padding = padding,
-                    debts = debts,
-                    money = money,
+                    padding,
+                    debts,
+                    money,
 
                     onAdd = { name, amount ->
-
                         scope.launch {
                             dao.insertDebt(
                                 Debt(
@@ -234,7 +226,6 @@ fun BusinessApp(dao: BusinessDao) {
                     },
 
                     onPayment = { debtId, amount ->
-
                         scope.launch {
                             dao.recordPayment(
                                 Payment(
@@ -247,12 +238,14 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 )
 
+                "Customers" -> CustomerScreen(dao)
+
                 else -> ReportsScreen(
-                    padding = padding,
-                    income = income,
-                    expense = expense,
-                    debt = outstandingDebt,
-                    money = money
+                    padding,
+                    income,
+                    expense,
+                    outstandingDebt,
+                    money
                 )
             }
         }
@@ -269,8 +262,7 @@ fun HomeScreen(
     income: Double,
     expense: Double,
     debt: Double,
-    money: (Double) -> String,
-    customerCount: Int
+    money: (Double) -> String
 ) {
 
     Column(
@@ -303,10 +295,7 @@ fun HomeScreen(
                     .padding(20.dp)
             ) {
 
-                Text(
-                    "ប្រាក់ចំណេញ",
-                    color = Color.White
-                )
+                Text("ប្រាក់ចំណេញ", color = Color.White)
 
                 Text(
                     money(income - expense),
@@ -317,23 +306,9 @@ fun HomeScreen(
             }
         }
 
-        InfoCard(
-            "ចំណូលសរុប",
-            money(income),
-            Green
-        )
-
-        InfoCard(
-            "ចំណាយសរុប",
-            money(expense),
-            Red
-        )
-
-        InfoCard(
-            "បំណុលនៅសល់",
-            money(debt),
-            Navy
-        )
+        InfoCard("ចំណូលសរុប", money(income), Green)
+        InfoCard("ចំណាយសរុប", money(expense), Red)
+        InfoCard("បំណុលនៅសល់", money(debt), Navy)
     }
 }
 
@@ -410,18 +385,14 @@ fun RecordsScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = {
-                    Text("ឈ្មោះប្រតិបត្តិការ")
-                },
+                label = { Text("ឈ្មោះប្រតិបត្តិការ") },
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
-                label = {
-                    Text("ចំនួនទឹកប្រាក់ USD")
-                },
+                label = { Text("ចំនួនទឹកប្រាក់ USD") },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal
                 ),
@@ -447,7 +418,6 @@ fun RecordsScreen(
 
             Button(
                 onClick = {
-
                     val value = amount.toDoubleOrNull()
 
                     if (
@@ -455,16 +425,13 @@ fun RecordsScreen(
                         value != null &&
                         value > 0
                     ) {
-
                         onAdd(title.trim(), value, isIncome)
-
                         title = ""
                         amount = ""
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-
                 Text("រក្សាទុក")
             }
 
@@ -524,18 +491,14 @@ fun DebtsScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = {
-                    Text("ឈ្មោះអតិថិជន")
-                },
+                label = { Text("ឈ្មោះអតិថិជន") },
                 modifier = Modifier.fillMaxWidth()
             )
 
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
-                label = {
-                    Text("ចំនួនបំណុល USD")
-                },
+                label = { Text("ចំនួនបំណុល USD") },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal
                 ),
@@ -544,7 +507,6 @@ fun DebtsScreen(
 
             Button(
                 onClick = {
-
                     val value = amount.toDoubleOrNull()
 
                     if (
@@ -552,17 +514,13 @@ fun DebtsScreen(
                         value != null &&
                         value > 0
                     ) {
-
                         onAdd(name.trim(), value)
-
                         name = ""
                         amount = ""
                     }
                 },
-
                 modifier = Modifier.fillMaxWidth()
             ) {
-
                 Text("បន្ថែមបំណុល")
             }
 
@@ -586,7 +544,7 @@ fun DebtsScreen(
 }
 
 // =================================
-// DEBT ITEM AND PAYMENT
+// DEBT ITEM
 // =================================
 
 @Composable
@@ -623,34 +581,16 @@ fun DebtItem(
                 fontWeight = FontWeight.Bold
             )
 
-            InfoCard(
-                "បំណុលដើម",
-                money(debt.amount),
-                Navy
-            )
-
-            InfoCard(
-                "បានបង់",
-                money(debt.paidAmount),
-                Green
-            )
-
-            InfoCard(
-                "នៅសល់",
-                money(remaining),
-                Red
-            )
+            InfoCard("បំណុលដើម", money(debt.amount), Navy)
+            InfoCard("បានបង់", money(debt.paidAmount), Green)
+            InfoCard("នៅសល់", money(remaining), Red)
 
             if (remaining > 0.0) {
 
                 OutlinedTextField(
                     value = paymentAmount,
-                    onValueChange = {
-                        paymentAmount = it
-                    },
-                    label = {
-                        Text("ចំនួនប្រាក់ដែលអតិថិជនបង់")
-                    },
+                    onValueChange = { paymentAmount = it },
+                    label = { Text("ចំនួនប្រាក់ដែលអតិថិជនបង់") },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     ),
@@ -659,7 +599,6 @@ fun DebtItem(
 
                 Button(
                     onClick = {
-
                         val value = paymentAmount.toDoubleOrNull()
 
                         if (
@@ -667,16 +606,12 @@ fun DebtItem(
                             value > 0 &&
                             value <= remaining
                         ) {
-
                             onPayment(debt.id, value)
-
                             paymentAmount = ""
                         }
                     },
-
                     modifier = Modifier.fillMaxWidth()
                 ) {
-
                     Icon(
                         Icons.Default.Payments,
                         contentDescription = null
@@ -727,28 +662,9 @@ fun ReportsScreen(
             fontWeight = FontWeight.Bold
         )
 
-        InfoCard(
-            "ចំណូល",
-            money(income),
-            Green
-        )
-
-        InfoCard(
-            "ចំណាយ",
-            money(expense),
-            Red
-        )
-
-        InfoCard(
-            "ប្រាក់ចំណេញ",
-            money(income - expense),
-            Navy
-        )
-
-        InfoCard(
-            "បំណុលនៅសល់",
-            money(debt),
-            Red
-        )
+        InfoCard("ចំណូល", money(income), Green)
+        InfoCard("ចំណាយ", money(expense), Red)
+        InfoCard("ប្រាក់ចំណេញ", money(income - expense), Navy)
+        InfoCard("បំណុលនៅសល់", money(debt), Red)
     }
 }
