@@ -165,7 +165,9 @@ interface BusinessDao {
     @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY paidAt DESC")
     fun getPaymentsByDebt(debtId: Long): Flow<List<Payment>>
 
-    // COUNT PAYMENTS FOR A DEBT
+    @Query("SELECT * FROM payments WHERE id = :paymentId LIMIT 1")
+    suspend fun getPaymentById(paymentId: Long): Payment?
+
     @Query("SELECT COUNT(*) FROM payments WHERE debtId = :debtId")
     suspend fun getPaymentCountByDebt(debtId: Long): Int
 
