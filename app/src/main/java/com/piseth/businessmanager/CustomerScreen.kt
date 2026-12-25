@@ -1,26 +1,34 @@
-
 package com.piseth.businessmanager
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.piseth.businessmanager.data.BusinessDao
-import com.piseth.businessmanager.data.Customer
+import com.piseth.businessmanager.data.*
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val CustomerNavy = Color(0xFF101827)
 private val CustomerGold = Color(0xFFD6AD55)
 private val CustomerBg = Color(0xFFF4F6FA)
+private val CustomerGreen = Color(0xFF16865B)
+private val CustomerRed = Color(0xFFC44848)
 
 @Composable
 fun CustomerScreen(dao: BusinessDao) {
@@ -28,6 +36,12 @@ fun CustomerScreen(dao: BusinessDao) {
     val scope = rememberCoroutineScope()
 
     val customers by dao.getCustomers()
+        .collectAsState(initial = emptyList())
+
+    val debts by dao.getDebts()
+        .collectAsState(initial = emptyList())
+
+    val payments by dao.getPayments()
         .collectAsState(initial = emptyList())
 
     var search by remember { mutableStateOf("") }
@@ -40,12 +54,24 @@ fun CustomerScreen(dao: BusinessDao) {
         mutableStateOf<Customer?>(null)
     }
 
+    var selectedCustomer by remember {
+        mutableStateOf<Customer?>(null)
+    }
+
     var deletingCustomer by remember {
         mutableStateOf<Customer?>(null)
     }
 
     var showForm by remember {
         mutableStateOf(false)
+    }
+
+    var deleteWarning by remember {
+        mutableStateOf(false)
+    }
+
+    val money: (Double) -> String = {
+        "$" + String.format(Locale.US, "%.2f", it)
     }
 
     val filteredCustomers = customers.filter {
@@ -62,125 +88,192 @@ fun CustomerScreen(dao: BusinessDao) {
         showForm = false
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    // CUSTOMER PROFILE
+    val profileCustomer = customers.firstOrNull {
+        it.id == selectedCustomer?.id
+    }
 
-        Text(
-            "គ្រប់គ្រងអតិថិជន",
-            fontSize = 23.sp,
-            fontWeight = FontWeight.Bold,
-            color = CustomerNavy
-        )
+    if (selectedCustomer != null && profileCustomer != null) {
 
-        Text(
-            "អតិថិជនសរុប៖ ${customers.size}",
-            color = Color.Gray
-        )
-
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            label = { Text("ស្វែងរកឈ្មោះ ឬលេខទូរស័ព្ទ") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Button(
-            onClick = {
-                clearForm()
-                showForm = true
+        CustomerProfileScreen(
+            customer = profileCustomer,
+            debts = debts.filter {
+                it.customerId == profileCustomer.id
             },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = CustomerNavy
-            )
+            payments = payments,
+            money = money,
+            onBack = {
+                selectedCustomer = null
+            },
+            onEdit = {
+                editingCustomer = profileCustomer
+                name = profileCustomer.name
+                phone = profileCustomer.phone
+                address = profileCustomer.address
+                notes = profileCustomer.notes
+                showForm = true
+            }
+        )
+
+    } else {
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "+ បន្ថែមអតិថិជនថ្មី",
-                color = CustomerGold
-            )
-        }
-
-        if (filteredCustomers.isEmpty()) {
 
             Text(
-                "មិនទាន់មានទិន្នន័យអតិថិជន",
-                color = Color.Gray,
-                modifier = Modifier.padding(12.dp)
+                "គ្រប់គ្រងអតិថិជន",
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+                color = CustomerNavy
             )
 
-        } else {
+            Text(
+                "អតិថិជនសរុប៖ ${customers.size}",
+                color = Color.Gray
+            )
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                label = {
+                    Text("ស្វែងរកឈ្មោះ ឬលេខទូរស័ព្ទ")
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Button(
+                onClick = {
+                    clearForm()
+                    showForm = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CustomerNavy
+                )
             ) {
+                Text(
+                    "+ បន្ថែមអតិថិជនថ្មី",
+                    color = CustomerGold
+                )
+            }
 
-                items(
-                    filteredCustomers,
-                    key = { it.id }
-                ) { customer ->
+            if (filteredCustomers.isEmpty()) {
 
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.White
-                        )
-                    ) {
+                Text(
+                    "មិនទាន់មានទិន្នន័យអតិថិជន",
+                    color = Color.Gray,
+                    modifier = Modifier.padding(12.dp)
+                )
 
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
+            } else {
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+
+                    items(
+                        filteredCustomers,
+                        key = { it.id }
+                    ) { customer ->
+
+                        val customerDebts = debts.filter {
+                            it.customerId == customer.id
+                        }
+
+                        val balance = customerDebts.sumOf {
+                            (it.amount - it.paidAmount)
+                                .coerceAtLeast(0.0)
+                        }
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedCustomer = customer
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
+                            )
                         ) {
 
-                            Text(
-                                customer.name,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CustomerNavy
-                            )
-
-                            Text("ទូរស័ព្ទ៖ ${customer.phone}")
-                            Text("អាសយដ្ឋាន៖ ${customer.address}")
-
-                            if (customer.notes.isNotBlank()) {
-                                Text("កំណត់ចំណាំ៖ ${customer.notes}")
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
 
-                                OutlinedButton(
-                                    onClick = {
-                                        editingCustomer = customer
-                                        name = customer.name
-                                        phone = customer.phone
-                                        address = customer.address
-                                        notes = customer.notes
-                                        showForm = true
-                                    },
-                                    modifier = Modifier.weight(1f)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("កែប្រែ")
+                                    Icon(
+                                        Icons.Default.Person,
+                                        contentDescription = null,
+                                        tint = CustomerNavy
+                                    )
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Text(
+                                        customer.name,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = CustomerNavy
+                                    )
                                 }
 
-                                OutlinedButton(
-                                    onClick = {
-                                        deletingCustomer = customer
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = Color.Red
-                                    )
+                                Text("ទូរស័ព្ទ៖ ${customer.phone}")
+                                Text("អាសយដ្ឋាន៖ ${customer.address}")
+
+                                Text(
+                                    "បំណុលនៅសល់៖ ${money(balance)}",
+                                    color = if (balance > 0) CustomerRed
+                                    else CustomerGreen,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text(
+                                    "ចុចដើម្បីមើលព័ត៌មានលម្អិត →",
+                                    color = CustomerNavy,
+                                    fontSize = 12.sp
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("លុប")
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            editingCustomer = customer
+                                            name = customer.name
+                                            phone = customer.phone
+                                            address = customer.address
+                                            notes = customer.notes
+                                            showForm = true
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("កែប្រែ")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            deletingCustomer = customer
+                                            deleteWarning = false
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            contentColor = CustomerRed
+                                        )
+                                    ) {
+                                        Text("លុប")
+                                    }
                                 }
                             }
                         }
@@ -207,7 +300,6 @@ fun CustomerScreen(dao: BusinessDao) {
             },
 
             text = {
-
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -244,10 +336,8 @@ fun CustomerScreen(dao: BusinessDao) {
             },
 
             confirmButton = {
-
                 TextButton(
                     onClick = {
-
                         if (name.isNotBlank()) {
 
                             val customer = Customer(
@@ -261,7 +351,6 @@ fun CustomerScreen(dao: BusinessDao) {
                             )
 
                             scope.launch {
-
                                 if (editingCustomer == null) {
                                     dao.insertCustomer(customer)
                                 } else {
@@ -278,9 +367,7 @@ fun CustomerScreen(dao: BusinessDao) {
             },
 
             dismissButton = {
-                TextButton(
-                    onClick = { clearForm() }
-                ) {
+                TextButton(onClick = { clearForm() }) {
                     Text("បោះបង់")
                 }
             }
@@ -291,47 +378,398 @@ fun CustomerScreen(dao: BusinessDao) {
 
     deletingCustomer?.let { customer ->
 
+        val hasLinkedDebt = debts.any {
+            it.customerId == customer.id
+        }
+
         AlertDialog(
             onDismissRequest = {
                 deletingCustomer = null
             },
 
             title = {
-                Text("បញ្ជាក់ការលុប")
+                Text(
+                    if (hasLinkedDebt)
+                        "មិនអាចលុបអតិថិជននេះបានទេ"
+                    else
+                        "បញ្ជាក់ការលុប"
+                )
             },
 
             text = {
-                Text("តើអ្នកចង់លុបអតិថិជន ${customer.name} មែនទេ?")
+                Text(
+                    if (hasLinkedDebt)
+                        "អតិថិជន ${customer.name} មានប្រវត្តិបំណុលភ្ជាប់។ សូមរក្សាទុកអតិថិជននេះ ដើម្បីការពារប្រវត្តិបំណុល។"
+                    else
+                        "តើអ្នកចង់លុបអតិថិជន ${customer.name} មែនទេ?"
+                )
             },
 
             confirmButton = {
-
-                TextButton(
-                    onClick = {
-
-                        scope.launch {
-                            dao.deleteCustomer(customer)
+                if (!hasLinkedDebt) {
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                dao.deleteCustomer(customer)
+                                deletingCustomer = null
+                            }
+                        }
+                    ) {
+                        Text("លុប", color = CustomerRed)
+                    }
+                } else {
+                    TextButton(
+                        onClick = {
                             deletingCustomer = null
                         }
+                    ) {
+                        Text("យល់ព្រម")
                     }
-                ) {
-                    Text(
-                        "លុប",
-                        color = Color.Red
-                    )
                 }
             },
 
             dismissButton = {
-
-                TextButton(
-                    onClick = {
-                        deletingCustomer = null
+                if (!hasLinkedDebt) {
+                    TextButton(
+                        onClick = {
+                            deletingCustomer = null
+                        }
+                    ) {
+                        Text("បោះបង់")
                     }
-                ) {
-                    Text("បោះបង់")
                 }
             }
         )
+    }
+}
+
+// =================================
+// CUSTOMER PROFILE
+// =================================
+
+@Composable
+fun CustomerProfileScreen(
+    customer: Customer,
+    debts: List<Debt>,
+    payments: List<Payment>,
+    money: (Double) -> String,
+    onBack: () -> Unit,
+    onEdit: () -> Unit
+) {
+
+    val totalLoan = debts.sumOf { it.amount }
+
+    val totalPaid = debts.sumOf {
+        it.paidAmount
+    }
+
+    val outstanding = debts.sumOf {
+        (it.amount - it.paidAmount).coerceAtLeast(0.0)
+    }
+
+    val now = System.currentTimeMillis()
+
+    val activeCount = debts.count {
+        it.paidAmount < it.amount &&
+        (it.dueDate == 0L || it.dueDate >= now)
+    }
+
+    val overdueCount = debts.count {
+        it.paidAmount < it.amount &&
+        it.dueDate > 0L &&
+        it.dueDate < now
+    }
+
+    val paidCount = debts.count {
+        it.amount <= it.paidAmount
+    }
+
+    val customerPayments = payments.filter { payment ->
+        debts.any { it.id == payment.debtId }
+    }.sortedByDescending { it.paidAt }
+
+    val dateFormat = remember {
+        SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+
+        item {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Back"
+                    )
+                }
+
+                Text(
+                    "Customer Profile",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CustomerNavy
+                )
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = CustomerNavy
+                ),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+
+                    Text(
+                        customer.name,
+                        color = Color.White,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "Phone: ${customer.phone.ifBlank { "N/A" }}",
+                        color = Color.White
+                    )
+
+                    Text(
+                        "Address: ${customer.address.ifBlank { "N/A" }}",
+                        color = Color.White
+                    )
+
+                    if (customer.notes.isNotBlank()) {
+                        Text(
+                            "Notes: ${customer.notes}",
+                            color = Color.White
+                        )
+                    }
+
+                    Button(
+                        onClick = onEdit,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CustomerGold
+                        )
+                    ) {
+                        Text(
+                            "កែប្រែព័ត៌មាន",
+                            color = CustomerNavy
+                        )
+                    }
+                }
+            }
+
+            Text(
+                "Loan Summary",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = CustomerNavy
+            )
+
+            ProfileInfoCard(
+                "Total Loan",
+                money(totalLoan),
+                CustomerNavy
+            )
+
+            ProfileInfoCard(
+                "Total Paid",
+                money(totalPaid),
+                CustomerGreen
+            )
+
+            ProfileInfoCard(
+                "Outstanding Balance",
+                money(outstanding),
+                CustomerRed
+            )
+
+            Text(
+                "Loan Status",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+
+            ProfileInfoCard(
+                "Active Loans",
+                activeCount.toString(),
+                CustomerNavy
+            )
+
+            ProfileInfoCard(
+                "Paid Loans",
+                paidCount.toString(),
+                CustomerGreen
+            )
+
+            ProfileInfoCard(
+                "Overdue Loans",
+                overdueCount.toString(),
+                CustomerRed
+            )
+
+            Text(
+                "Loan Details",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            if (debts.isEmpty()) {
+                Text(
+                    "មិនទាន់មានបំណុលភ្ជាប់ជាមួយអតិថិជននេះទេ។",
+                    color = Color.Gray
+                )
+            }
+        }
+
+        items(debts, key = { it.id }) { debt ->
+
+            val remaining = (
+                debt.amount - debt.paidAmount
+            ).coerceAtLeast(0.0)
+
+            val status = when {
+                debt.paidAmount >= debt.amount -> "PAID"
+                debt.dueDate > 0L && debt.dueDate < now -> "OVERDUE"
+                else -> "ACTIVE"
+            }
+
+            val statusColor = when (status) {
+                "PAID" -> CustomerGreen
+                "OVERDUE" -> CustomerRed
+                else -> CustomerNavy
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+
+                    Text(
+                        "Loan #${debt.id}",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text("Loan Amount: ${money(debt.amount)}")
+                    Text("Paid: ${money(debt.paidAmount)}")
+                    Text("Remaining: ${money(remaining)}")
+
+                    Text(
+                        "Status: $status",
+                        color = statusColor,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        item {
+
+            Text(
+                "Payment History",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            if (customerPayments.isEmpty()) {
+                Text(
+                    "មិនទាន់មានប្រវត្តិបង់ប្រាក់ទេ។",
+                    color = Color.Gray
+                )
+            }
+        }
+
+        items(customerPayments, key = { it.id }) { payment ->
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+
+                    Text(
+                        "+ ${money(payment.amount)}",
+                        color = CustomerGreen,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+
+                    Text("Loan ID: ${payment.debtId}")
+
+                    Text(
+                        "Date: ${dateFormat.format(Date(payment.paidAt))}",
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
+
+                    if (payment.note.isNotBlank()) {
+                        Text("Note: ${payment.note}")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =================================
+// PROFILE INFO CARD
+// =================================
+
+@Composable
+fun ProfileInfoCard(
+    title: String,
+    value: String,
+    color: Color
+) {
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Text(title)
+
+            Text(
+                value,
+                color = color,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
