@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager
 
 import androidx.compose.foundation.clickable
@@ -89,6 +90,7 @@ fun CustomerScreen(dao: BusinessDao) {
     }
 
     // CUSTOMER PROFILE
+
     val profileCustomer = customers.firstOrNull {
         it.id == selectedCustomer?.id
     }
@@ -179,7 +181,7 @@ fun CustomerScreen(dao: BusinessDao) {
 
                     items(
                         filteredCustomers,
-                        key = { it.id }
+                        key = { "customer_${it.id}" }
                     ) { customer ->
 
                         val customerDebts = debts.filter {
@@ -636,7 +638,12 @@ fun CustomerProfileScreen(
             }
         }
 
-        items(debts, key = { it.id }) { debt ->
+        // FIXED: UNIQUE LOAN KEYS
+
+        items(
+            debts,
+            key = { "debt_${it.id}" }
+        ) { debt ->
 
             val remaining = (
                 debt.amount - debt.paidAmount
@@ -699,7 +706,12 @@ fun CustomerProfileScreen(
             }
         }
 
-        items(customerPayments, key = { it.id }) { payment ->
+        // FIXED: UNIQUE PAYMENT KEYS
+
+        items(
+            customerPayments,
+            key = { "payment_${it.id}" }
+        ) { payment ->
 
             Card(
                 colors = CardDefaults.cardColors(
