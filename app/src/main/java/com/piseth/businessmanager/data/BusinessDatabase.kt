@@ -50,7 +50,7 @@ data class Debt(
     val customerName: String,
     val amount: Double,
     val paidAmount: Double = 0.0,
-    val dueDate: String = "",
+    val dueDate: Long = 0L,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val customerId: Long? = null
@@ -107,6 +107,9 @@ interface BusinessDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes")
     fun getTotalIncome(): Flow<Double>
 
+    @Query("SELECT COUNT(*) FROM incomes")
+    fun getIncomeCount(): Flow<Int>
+
     // EXPENSE
     @Insert
     suspend fun insertExpense(expense: Expense): Long
@@ -122,6 +125,9 @@ interface BusinessDao {
 
     @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses")
     fun getTotalExpense(): Flow<Double>
+
+    @Query("SELECT COUNT(*) FROM expenses")
+    fun getExpenseCount(): Flow<Int>
 
     // DEBT
     @Insert
@@ -139,26 +145,49 @@ interface BusinessDao {
     @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
     suspend fun getDebtById(debtId: Long): Debt?
 
-    @Query("SELECT * FROM debts WHERE customerId = :customerId ORDER BY createdAt DESC")
+    @Query(
+        "SELECT * FROM debts WHERE customerId = :customerId " +
+        "ORDER BY createdAt DESC"
+    )
     fun getDebtsByCustomer(customerId: Long): Flow<List<Debt>>
 
     @Query("SELECT COALESCE(SUM(amount - paidAmount), 0) FROM debts")
     fun getOutstandingDebt(): Flow<Double>
 
-    @Query("SELECT COUNT(*) FROM debts")
-    fun getDebtCount(): Flow<Int>
+    @Query(
+        "SELECT COUNT(*) FROM debts " +
+        "WHERE amount > paidAmount"
+    )
+    fun getUnpaidDebtCount(): Flow<Int>
 
     // PAYMENT
     @Insert
     suspend fun insertPayment(payment: Payment): Long
 
-    @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY paidAt DESC")
+    @Query("SELECT * FROM payments ORDER BY paidAt DESC")
+    fun getPayments(): Flow<List<Payment>>
+
+    @Query(
+        "SELECT * FROM payments WHERE debtId = :debtId " +
+        "ORDER BY paidAt DESC"
+    )
     fun getPaymentsByDebt(debtId: Long): Flow<List<Payment>>
+
+    @Query("SELECT * FROM payments WHERE id = :paymentId LIMIT 1")
+    suspend fun getPaymentById(paymentId: Long): Payment?
 
     @Query("SELECT COUNT(*) FROM payments WHERE debtId = :debtId")
     suspend fun getPaymentCountByDebt(debtId: Long): Int
 
-    // RECORD PAYMENT SAFELY
+    @Query(
+        "UPDATE debts SET paidAmount = :amount WHERE id = :debtId"
+    )
+    suspend fun updateDebtPaidAmount(
+        debtId: Long,
+        amount: Double
+    )
+
+    // RECORD PAYMENT TRANSACTION
     @Transaction
     suspend fun recordPayment(payment: Payment): Long {
 
@@ -177,10 +206,9 @@ interface BusinessDao {
 
         val paymentId = insertPayment(payment)
 
-        updateDebt(
-            debt.copy(
-                paidAmount = debt.paidAmount + payment.amount
-            )
+        updateDebtPaidAmount(
+            payment.debtId,
+            debt.paidAmount + payment.amount
         )
 
         return paymentId
@@ -208,6 +236,7 @@ abstract class BusinessDatabase : RoomDatabase() {
         private var INSTANCE: BusinessDatabase? = null
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
+
             override fun migrate(db: SupportSQLiteDatabase) {
 
                 db.execSQL(
@@ -236,7 +265,6 @@ abstract class BusinessDatabase : RoomDatabase() {
             }
         }
 
-        // CLOSE DATABASE BEFORE RESTORE
         fun closeDatabase() {
             synchronized(this) {
                 INSTANCE?.close()
