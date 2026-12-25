@@ -1,260 +1,118 @@
 
-package com.piseth.businessmanager.data
+package com.piseth.businessmanager
 
 import android.content.Context
-import androidx.room.*
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.flow.Flow
+import android.net.Uri
+import android.database.sqlite.SQLiteDatabase
+import com.piseth.businessmanager.data.BusinessDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 
-// CUSTOMER
-@Entity(tableName = "customers")
-data class Customer(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val name: String,
-    val phone: String = "",
-    val address: String = "",
-    val notes: String = "",
-    val createdAt: Long = System.currentTimeMillis()
-)
+object DatabaseBackup {
 
-// INCOME
-@Entity(tableName = "incomes")
-data class Income(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val title: String,
-    val amount: Double,
-    val category: String = "",
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
-)
+    suspend fun exportDatabase(
+        context: Context,
+        destinationUri: Uri
+    ) = withContext(Dispatchers.IO) {
 
-// EXPENSE
-@Entity(tableName = "expenses")
-data class Expense(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val title: String,
-    val amount: Double,
-    val category: String = "",
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
-)
+        val database = BusinessDatabase.getDatabase(context)
 
-// DEBT
-@Entity(
-    tableName = "debts",
-    indices = [Index(value = ["customerId"])]
-)
-data class Debt(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val customerName: String,
-    val amount: Double,
-    val paidAmount: Double = 0.0,
-    val dueDate: Long = 0,
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
-    val customerId: Long? = null
-)
+        val backupFile = File(
+            context.cacheDir,
+            "piseth_backup_temp.db"
+        )
 
-// PAYMENT
-@Entity(
-    tableName = "payments",
-    indices = [Index(value = ["debtId"])]
-)
-data class Payment(
-    @PrimaryKey(autoGenerate = true)
-    val id: Long = 0,
-    val debtId: Long,
-    val amount: Double,
-    val note: String = "",
-    val paidAt: Long = System.currentTimeMillis()
-)
-
-// BUSINESS DAO
-@Dao
-interface BusinessDao {
-
-    // CUSTOMER
-    @Insert
-    suspend fun insertCustomer(customer: Customer): Long
-
-    @Update
-    suspend fun updateCustomer(customer: Customer)
-
-    @Delete
-    suspend fun deleteCustomer(customer: Customer)
-
-    @Query("SELECT * FROM customers ORDER BY id DESC")
-    fun getCustomers(): Flow<List<Customer>>
-
-    @Query("SELECT COUNT(*) FROM customers")
-    fun getCustomerCount(): Flow<Int>
-
-    @Query("SELECT * FROM customers WHERE id = :customerId LIMIT 1")
-    suspend fun getCustomerById(customerId: Long): Customer?
-
-    // INCOME
-    @Insert
-    suspend fun insertIncome(income: Income): Long
-
-    @Update
-    suspend fun updateIncome(income: Income)
-
-    @Delete
-    suspend fun deleteIncome(income: Income)
-
-    @Query("SELECT * FROM incomes ORDER BY createdAt DESC")
-    fun getIncomes(): Flow<List<Income>>
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes")
-    fun getTotalIncome(): Flow<Double>
-
-    // EXPENSE
-    @Insert
-    suspend fun insertExpense(expense: Expense): Long
-
-    @Update
-    suspend fun updateExpense(expense: Expense)
-
-    @Delete
-    suspend fun deleteExpense(expense: Expense)
-
-    @Query("SELECT * FROM expenses ORDER BY createdAt DESC")
-    fun getExpenses(): Flow<List<Expense>>
-
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses")
-    fun getTotalExpense(): Flow<Double>
-
-    // DEBT
-    @Insert
-    suspend fun insertDebt(debt: Debt): Long
-
-    @Update
-    suspend fun updateDebt(debt: Debt)
-
-    @Delete
-    suspend fun deleteDebt(debt: Debt)
-
-    @Query("SELECT * FROM debts ORDER BY id DESC")
-    fun getDebts(): Flow<List<Debt>>
-
-    @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
-    suspend fun getDebtById(debtId: Long): Debt?
-
-    @Query("SELECT * FROM debts WHERE customerId = :customerId ORDER BY id DESC")
-    fun getDebtsByCustomer(customerId: Long): Flow<List<Debt>>
-
-    @Query("""
-        SELECT COALESCE(SUM(amount - paidAmount), 0)
-        FROM debts
-        WHERE amount > paidAmount
-    """)
-    fun getOutstandingDebt(): Flow<Double>
-
-    // PAYMENT
-    @Insert
-    suspend fun insertPayment(payment: Payment): Long
-
-    @Query("SELECT * FROM payments ORDER BY paidAt DESC")
-    fun getPayments(): Flow<List<Payment>>
-
-    @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY paidAt DESC")
-    fun getPaymentsByDebt(debtId: Long): Flow<List<Payment>>
-
-    @Query("SELECT * FROM payments WHERE id = :paymentId LIMIT 1")
-    suspend fun getPaymentById(paymentId: Long): Payment?
-
-    @Query("SELECT COUNT(*) FROM payments WHERE debtId = :debtId")
-    suspend fun getPaymentCountByDebt(debtId: Long): Int
-
-    @Query("""
-        UPDATE debts
-        SET paidAmount = paidAmount + :amount
-        WHERE id = :debtId
-    """)
-    suspend fun updateDebtPaidAmount(debtId: Long, amount: Double)
-
-    @Transaction
-    suspend fun recordPayment(payment: Payment): Long {
-        require(payment.amount > 0.0) {
-            "Payment must be greater than zero"
+        if (backupFile.exists()) {
+            backupFile.delete()
         }
 
-        val debt = getDebtById(payment.debtId)
-            ?: throw IllegalArgumentException("Debt not found")
+        val safePath = backupFile.absolutePath
+            .replace("'", "''")
 
-        val remaining = debt.amount - debt.paidAmount
+        // Create a consistent SQLite snapshot.
+        database.openHelper.writableDatabase
+            .execSQL("VACUUM INTO '$safePath'")
 
-        require(payment.amount <= remaining) {
-            "Payment exceeds outstanding debt"
+        if (!backupFile.exists() || backupFile.length() == 0L) {
+            throw IOException("Backup creation failed.")
         }
 
-        val paymentId = insertPayment(payment)
-        updateDebtPaidAmount(payment.debtId, payment.amount)
+        try {
+            val output = context.contentResolver
+                .openOutputStream(destinationUri, "w")
+                ?: throw IOException("Cannot open destination.")
 
-        return paymentId
+            output.use { stream ->
+                backupFile.inputStream().use { input ->
+                    input.copyTo(stream)
+                }
+            }
+        } finally {
+            backupFile.delete()
+        }
     }
 
-    // DASHBOARD SUMMARY
-    @Query("SELECT COUNT(*) FROM debts WHERE amount > paidAmount")
-    fun getUnpaidDebtCount(): Flow<Int>
+    suspend fun validateBackup(
+        context: Context,
+        sourceUri: Uri
+    ): Boolean = withContext(Dispatchers.IO) {
 
-    @Query("SELECT COUNT(*) FROM incomes")
-    fun getIncomeCount(): Flow<Int>
+        val tempFile = File(
+            context.cacheDir,
+            "piseth_restore_check.db"
+        )
 
-    @Query("SELECT COUNT(*) FROM expenses")
-    fun getExpenseCount(): Flow<Int>
-}
+        try {
+            val input = context.contentResolver
+                .openInputStream(sourceUri)
+                ?: return@withContext false
 
-// DATABASE
-@Database(
-    entities = [
-        Customer::class,
-        Income::class,
-        Expense::class,
-        Debt::class,
-        Payment::class
-    ],
-    version = 2,
-    exportSchema = false
-)
-abstract class BusinessDatabase : RoomDatabase() {
-
-    abstract fun businessDao(): BusinessDao
-
-    companion object {
-
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    "ALTER TABLE debts ADD COLUMN customerId INTEGER"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS index_debts_customerId ON debts(customerId)"
-                )
+            input.use { stream ->
+                tempFile.outputStream().use { output ->
+                    stream.copyTo(output)
+                }
             }
-        }
 
-        @Volatile
-        private var INSTANCE: BusinessDatabase? = null
+            if (!tempFile.exists() || tempFile.length() == 0L) {
+                return@withContext false
+            }
 
-        fun getDatabase(context: Context): BusinessDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    BusinessDatabase::class.java,
-                    "piseth_business_manager.db"
-                )
-                    .addMigrations(MIGRATION_1_2)
-                    .build()
-                    .also {
-                        INSTANCE = it
+            val checkDb = SQLiteDatabase.openDatabase(
+                tempFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY
+            )
+
+            checkDb.use { db ->
+                db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        return@withContext false
                     }
+
+                    if (cursor.getString(0) != "ok") {
+                        return@withContext false
+                    }
+                }
+
+                db.rawQuery("PRAGMA user_version", null).use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        return@withContext false
+                    }
+
+                    if (cursor.getInt(0) != 2) {
+                        return@withContext false
+                    }
+                }
             }
+
+            true
+
+        } catch (e: Exception) {
+            false
+        } finally {
+            tempFile.delete()
         }
     }
 }
