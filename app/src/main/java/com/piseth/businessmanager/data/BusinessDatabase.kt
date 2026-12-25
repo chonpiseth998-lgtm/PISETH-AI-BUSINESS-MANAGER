@@ -1,8 +1,13 @@
+
 package com.piseth.businessmanager.data
 
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+
+// ===============================
+// CUSTOMER
+// ===============================
 
 @Entity(tableName = "customers")
 data class Customer(
@@ -15,6 +20,10 @@ data class Customer(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+// ===============================
+// INCOME
+// ===============================
+
 @Entity(tableName = "incomes")
 data class Income(
     @PrimaryKey(autoGenerate = true)
@@ -26,6 +35,10 @@ data class Income(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+// ===============================
+// EXPENSE
+// ===============================
+
 @Entity(tableName = "expenses")
 data class Expense(
     @PrimaryKey(autoGenerate = true)
@@ -36,6 +49,10 @@ data class Expense(
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+// ===============================
+// DEBT
+// ===============================
 
 @Entity(tableName = "debts")
 data class Debt(
@@ -49,7 +66,14 @@ data class Debt(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "payments")
+// ===============================
+// PAYMENT
+// ===============================
+
+@Entity(
+    tableName = "payments",
+    indices = [Index(value = ["debtId"])]
+)
 data class Payment(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -59,32 +83,89 @@ data class Payment(
     val paidAt: Long = System.currentTimeMillis()
 )
 
+// ===============================
+// BUSINESS DAO
+// ===============================
+
 @Dao
 interface BusinessDao {
+
+    // CUSTOMER
 
     @Insert
     suspend fun insertCustomer(customer: Customer): Long
 
+    @Update
+    suspend fun updateCustomer(customer: Customer)
+
+    @Delete
+    suspend fun deleteCustomer(customer: Customer)
+
     @Query("SELECT * FROM customers ORDER BY id DESC")
     fun getCustomers(): Flow<List<Customer>>
+
+    @Query("SELECT COUNT(*) FROM customers")
+    fun getCustomerCount(): Flow<Int>
+
+    // INCOME
 
     @Insert
     suspend fun insertIncome(income: Income): Long
 
+    @Update
+    suspend fun updateIncome(income: Income)
+
+    @Delete
+    suspend fun deleteIncome(income: Income)
+
     @Query("SELECT * FROM incomes ORDER BY createdAt DESC")
     fun getIncomes(): Flow<List<Income>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes")
+    fun getTotalIncome(): Flow<Double>
+
+    // EXPENSE
 
     @Insert
     suspend fun insertExpense(expense: Expense): Long
 
+    @Update
+    suspend fun updateExpense(expense: Expense)
+
+    @Delete
+    suspend fun deleteExpense(expense: Expense)
+
     @Query("SELECT * FROM expenses ORDER BY createdAt DESC")
     fun getExpenses(): Flow<List<Expense>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses")
+    fun getTotalExpense(): Flow<Double>
+
+    // DEBT
 
     @Insert
     suspend fun insertDebt(debt: Debt): Long
 
+    @Update
+    suspend fun updateDebt(debt: Debt)
+
+    @Delete
+    suspend fun deleteDebt(debt: Debt)
+
     @Query("SELECT * FROM debts ORDER BY id DESC")
     fun getDebts(): Flow<List<Debt>>
+
+    @Query("SELECT * FROM debts WHERE id = :debtId LIMIT 1")
+    suspend fun getDebtById(debtId: Long): Debt?
+
+    @Query("""
+        SELECT COALESCE(SUM(amount - paidAmount), 0)
+        FROM debts
+        WHERE amount > paidAmount
+    """)
+    fun getOutstandingDebt(): Flow<Double>
+
+    // PAYMENT
 
     @Insert
     suspend fun insertPayment(payment: Payment): Long
@@ -92,15 +173,59 @@ interface BusinessDao {
     @Query("SELECT * FROM payments ORDER BY paidAt DESC")
     fun getPayments(): Flow<List<Payment>>
 
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM incomes")
-    fun getTotalIncome(): Flow<Double>
+    @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY paidAt DESC")
+    fun getPaymentsByDebt(debtId: Long): Flow<List<Payment>>
 
-    @Query("SELECT COALESCE(SUM(amount), 0) FROM expenses")
-    fun getTotalExpense(): Flow<Double>
+    @Query("""
+        UPDATE debts
+        SET paidAmount = paidAmount + :amount
+        WHERE id = :debtId
+    """)
+    suspend fun updateDebtPaidAmount(debtId: Long, amount: Double)
 
-    @Query("SELECT COALESCE(SUM(amount - paidAmount), 0) FROM debts")
-    fun getOutstandingDebt(): Flow<Double>
+    // PAYMENT TRANSACTION
+
+    @Transaction
+    suspend fun recordPayment(payment: Payment): Long {
+
+        require(payment.amount > 0.0) {
+            "Payment must be greater than zero"
+        }
+
+        val debt = getDebtById(payment.debtId)
+            ?: throw IllegalArgumentException("Debt not found")
+
+        val remaining = debt.amount - debt.paidAmount
+
+        require(payment.amount <= remaining) {
+            "Payment exceeds outstanding debt"
+        }
+
+        val paymentId = insertPayment(payment)
+
+        updateDebtPaidAmount(
+            payment.debtId,
+            payment.amount
+        )
+
+        return paymentId
+    }
+
+    // DASHBOARD SUMMARY
+
+    @Query("SELECT COUNT(*) FROM debts WHERE amount > paidAmount")
+    fun getUnpaidDebtCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM incomes")
+    fun getIncomeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM expenses")
+    fun getExpenseCount(): Flow<Int>
 }
+
+// ===============================
+// DATABASE
+// ===============================
 
 @Database(
     entities = [
@@ -118,18 +243,23 @@ abstract class BusinessDatabase : RoomDatabase() {
     abstract fun businessDao(): BusinessDao
 
     companion object {
+
         @Volatile
         private var INSTANCE: BusinessDatabase? = null
 
         fun getDatabase(context: Context): BusinessDatabase {
+
             return INSTANCE ?: synchronized(this) {
+
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     BusinessDatabase::class.java,
                     "piseth_business_manager.db"
-                ).build().also {
-                    INSTANCE = it
-                }
+                )
+                    .build()
+                    .also {
+                        INSTANCE = it
+                    }
             }
         }
     }
