@@ -139,7 +139,8 @@ fun BusinessApp(dao: BusinessDao) {
                         "Records",
                         "Debts",
                         "Customers",
-                        "Reports"
+                        "Reports",
+                        "Backup"
                     )
 
                     navigationItems.forEach { item ->
@@ -153,7 +154,8 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Records" -> Icons.Default.ReceiptLong
                                         "Debts" -> Icons.Default.People
                                         "Customers" -> Icons.Default.Person
-                                        else -> Icons.Default.BarChart
+                                        "Reports" -> Icons.Default.BarChart
+                                        else -> Icons.Default.Backup
                                     },
                                     contentDescription = item
                                 )
@@ -165,7 +167,8 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Records" -> "កំណត់ត្រា"
                                         "Debts" -> "បំណុល"
                                         "Customers" -> "អតិថិជន"
-                                        else -> "របាយការណ៍"
+                                        "Reports" -> "របាយការណ៍"
+                                        else -> "Backup"
                                     },
                                     fontSize = 10.sp
                                 )
@@ -275,8 +278,6 @@ fun BusinessApp(dao: BusinessDao) {
                         }
                     },
 
-                    // FIXED: onDelete returns Boolean directly.
-                    // Do not wrap this callback in scope.launch.
                     onDelete = { debt ->
                         val paymentCount =
                             dao.getPaymentCountByDebt(debt.id)
@@ -300,7 +301,21 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                else -> ReportsScreen(
+                "Reports" -> ReportsScreen(
+                    padding, income, expense, outstandingDebt, money
+                )
+
+                "Backup" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        BackupScreen()
+                    }
+                }
+
+                else -> HomeScreen(
                     padding, income, expense, outstandingDebt, money
                 )
             }
@@ -795,7 +810,6 @@ fun DebtsScreen(
         }
     }
 
-    // ADD DEBT DATE PICKER
     if (showDatePicker) {
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -822,7 +836,6 @@ fun DebtsScreen(
         }
     }
 
-    // CUSTOMER PICKER
     if (showCustomerPicker) {
         AlertDialog(
             onDismissRequest = { showCustomerPicker = false },
@@ -887,7 +900,6 @@ fun DebtsScreen(
         )
     }
 
-    // EDIT DEBT DIALOG
     editingDebt?.let { debt ->
         AlertDialog(
             onDismissRequest = { editingDebt = null },
@@ -975,7 +987,6 @@ fun DebtsScreen(
         )
     }
 
-    // EDIT DATE PICKER
     if (showEditDatePicker && editingDebt != null) {
         key(editingDebt?.id) {
             val editDatePickerState = rememberDatePickerState(
@@ -1016,7 +1027,6 @@ fun DebtsScreen(
         }
     }
 
-    // DELETE CONFIRMATION
     showDeleteConfirm?.let { debt ->
         AlertDialog(
             onDismissRequest = {
@@ -1091,7 +1101,6 @@ fun DebtsScreen(
         )
     }
 
-    // DELETE RESULT MESSAGE
     deleteMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { deleteMessage = null },
