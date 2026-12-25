@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,15 @@ fun BusinessApp(dao: BusinessDao) {
 
     var page by remember { mutableStateOf("Home") }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    var receiptData by remember {
+        mutableStateOf<PaymentReceiptData?>(null)
+    }
+
+    var receiptError by remember {
+        mutableStateOf<String?>(null)
+    }
 
     val incomes by dao.getIncomes()
         .collectAsState(initial = emptyList())
@@ -233,13 +243,49 @@ fun BusinessApp(dao: BusinessDao) {
 
                     onPayment = { debtId, amount ->
                         scope.launch {
-                            dao.recordPayment(
-                                Payment(
+                            try {
+                                val debtBefore = dao.getDebtById(debtId)
+                                    ?: throw Exception("រកមិនឃើញបំណុល")
+
+                                val customer = customers.firstOrNull {
+                                    it.id == debtBefore.customerId
+                                }
+
+                                val paidAt = System.currentTimeMillis()
+
+                                val payment = Payment(
                                     debtId = debtId,
                                     amount = amount,
-                                    note = "Customer payment"
+                                    note = "Customer payment",
+                                    paidAt = paidAt
                                 )
-                            )
+
+                                val paymentId =
+                                    dao.recordPayment(payment)
+
+                                val remaining = (
+                                    debtBefore.amount -
+                                        debtBefore.paidAmount -
+                                        amount
+                                    ).coerceAtLeast(0.0)
+
+                                receiptData = PaymentReceiptData(
+                                    paymentId = paymentId,
+                                    customerName = customer?.name
+                                        ?: debtBefore.customerName,
+                                    phone = customer?.phone ?: "",
+                                    originalAmount = debtBefore.amount,
+                                    previousPaid = debtBefore.paidAmount,
+                                    paymentAmount = amount,
+                                    remainingAmount = remaining,
+                                    paymentDate = paidAt,
+                                    note = payment.note
+                                )
+
+                            } catch (e: Exception) {
+                                receiptError = e.message
+                                    ?: "Payment failed"
+                            }
                         }
                     },
 
@@ -287,6 +333,160 @@ fun BusinessApp(dao: BusinessDao) {
                     money
                 )
             }
+        }
+
+        // PAYMENT RECEIPT DIALOG
+
+        receiptData?.let { receipt ->
+
+            AlertDialog(
+                onDismissRequest = {
+                    receiptData = null
+                },
+
+                title = {
+                    Text(
+                        "បង្កាន់ដៃទទួលប្រាក់\nPayment Receipt",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+
+                text = {
+                    Column(
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        Text(
+                            "លេខបង្កាន់ដៃ / Receipt No.",
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "RCT-" +
+                                receipt.paymentId
+                                    .toString()
+                                    .padStart(6, '0'),
+                            color = Green,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        HorizontalDivider()
+
+                        Text(
+                            "អតិថិជន / Customer: " +
+                                receipt.customerName
+                        )
+
+                        Text(
+                            "ទូរស័ព្ទ / Phone: " +
+                                receipt.phone.ifBlank { "-" }
+                        )
+
+                        Text(
+                            "បំណុលដើម / Original Debt: " +
+                                money(receipt.originalAmount)
+                        )
+
+                        Text(
+                            "បានបង់មុន / Previously Paid: " +
+                                money(receipt.previousPaid)
+                        )
+
+                        Text(
+                            "បានបង់លើកនេះ / This Payment: " +
+                                money(receipt.paymentAmount),
+                            color = Green,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "ប្រាក់នៅសល់ / Remaining: " +
+                                money(receipt.remainingAmount),
+                            color = Red,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "កាលបរិច្ឆេទ / Date: " +
+                                SimpleDateFormat(
+                                    "dd/MM/yyyy HH:mm",
+                                    Locale.getDefault()
+                                ).format(Date(receipt.paymentDate))
+                        )
+                    }
+                },
+
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            try {
+                                val file = ReceiptPdf.createPdf(
+                                    context,
+                                    receipt
+                                )
+
+                                ReceiptPdf.sharePdf(
+                                    context,
+                                    file
+                                )
+
+                            } catch (e: Exception) {
+                                receiptError =
+                                    e.message ?: "PDF creation failed"
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = null
+                        )
+
+                        Spacer(Modifier.width(6.dp))
+
+                        Text("ចែករំលែក PDF")
+                    }
+                },
+
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            receiptData = null
+                        }
+                    ) {
+                        Text("បិទ / Close")
+                    }
+                }
+            )
+        }
+
+        // ERROR DIALOG
+
+        receiptError?.let { error ->
+
+            AlertDialog(
+                onDismissRequest = {
+                    receiptError = null
+                },
+
+                title = {
+                    Text("មានបញ្ហា / Error")
+                },
+
+                text = {
+                    Text(error)
+                },
+
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            receiptError = null
+                        }
+                    ) {
+                        Text("យល់ព្រម / OK")
+                    }
+                }
+            )
         }
     }
 }
@@ -767,6 +967,7 @@ fun DebtsScreen(
     }
 
     // ADD DEBT DATE PICKER
+
     if (showDatePicker) {
 
         DatePickerDialog(
@@ -804,6 +1005,7 @@ fun DebtsScreen(
     }
 
     // CUSTOMER PICKER
+
     if (showCustomerPicker) {
 
         AlertDialog(
@@ -893,6 +1095,7 @@ fun DebtsScreen(
     }
 
     // EDIT DEBT DIALOG
+
     editingDebt?.let { debt ->
 
         AlertDialog(
@@ -1010,6 +1213,7 @@ fun DebtsScreen(
     }
 
     // EDIT DATE PICKER
+
     if (showEditDatePicker && editingDebt != null) {
 
         key(editingDebt?.id) {
@@ -1071,6 +1275,7 @@ fun DebtsScreen(
     }
 
     // DELETE CONFIRMATION
+
     showDeleteConfirm?.let { debt ->
 
         AlertDialog(
@@ -1165,6 +1370,7 @@ fun DebtsScreen(
     }
 
     // DELETE RESULT MESSAGE
+
     deleteMessage?.let { message ->
 
         AlertDialog(
