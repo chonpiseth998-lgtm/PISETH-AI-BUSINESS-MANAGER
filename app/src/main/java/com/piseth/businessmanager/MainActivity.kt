@@ -140,6 +140,7 @@ fun BusinessApp(dao: BusinessDao) {
                         "Debts",
                         "Customers",
                         "Reports",
+                        "Financial",
                         "Backup"
                     )
 
@@ -155,6 +156,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Debts" -> Icons.Default.People
                                         "Customers" -> Icons.Default.Person
                                         "Reports" -> Icons.Default.BarChart
+                                        "Financial" -> Icons.Default.Calculate
                                         else -> Icons.Default.Backup
                                     },
                                     contentDescription = item
@@ -168,6 +170,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Debts" -> "បំណុល"
                                         "Customers" -> "អតិថិជន"
                                         "Reports" -> "របាយការណ៍"
+                                        "Financial" -> "ហិរញ្ញវត្ថុ"
                                         else -> "Backup"
                                     },
                                     fontSize = 10.sp
@@ -305,6 +308,16 @@ fun BusinessApp(dao: BusinessDao) {
                     padding, income, expense, outstandingDebt, money
                 )
 
+                "Financial" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        DSRCalculatorScreen()
+                    }
+                }
+
                 "Backup" -> {
                     Box(
                         modifier = Modifier
@@ -321,7 +334,6 @@ fun BusinessApp(dao: BusinessDao) {
             }
         }
 
-        // PAYMENT RECEIPT DIALOG
         receiptData?.let { receipt ->
             AlertDialog(
                 onDismissRequest = {
@@ -415,7 +427,6 @@ fun BusinessApp(dao: BusinessDao) {
             )
         }
 
-        // ERROR DIALOG
         receiptError?.let { error ->
             AlertDialog(
                 onDismissRequest = {
