@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager
 
 import android.os.Bundle
@@ -243,7 +242,16 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 )
 
-                "Customers" -> CustomerScreen(dao)
+                // FIX: Apply Scaffold padding to Customer Screen
+                "Customers" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        CustomerScreen(dao)
+                    }
+                }
 
                 else -> ReportsScreen(
                     padding,
