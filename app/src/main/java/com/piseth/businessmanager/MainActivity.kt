@@ -59,7 +59,6 @@ class MainActivity : ComponentActivity() {
 fun BusinessApp(dao: BusinessDao) {
 
     var page by remember { mutableStateOf("Home") }
-
     val scope = rememberCoroutineScope()
 
     val incomes by dao.getIncomes()
@@ -104,7 +103,6 @@ fun BusinessApp(dao: BusinessDao) {
     ) {
 
         Scaffold(
-
             topBar = {
                 TopAppBar(
                     title = {
@@ -242,6 +240,31 @@ fun BusinessApp(dao: BusinessDao) {
                                     note = "Customer payment"
                                 )
                             )
+                        }
+                    },
+
+                    onEdit = { debt, newAmount, newDueDate ->
+                        scope.launch {
+                            dao.updateDebt(
+                                debt.copy(
+                                    amount = newAmount,
+                                    dueDate = newDueDate
+                                )
+                            )
+                        }
+                    },
+
+                    onDelete = { debt ->
+                        scope.launch {
+                            val paymentCount =
+                                dao.getPaymentCountByDebt(debt.id)
+
+                            if (paymentCount == 0) {
+                                dao.deleteDebt(debt)
+                                true
+                            } else {
+                                false
+                            }
                         }
                     }
                 )
@@ -472,7 +495,7 @@ fun RecordsScreen(
 }
 
 // =================================
-// DEBTS SCREEN WITH DUE DATE
+// DEBTS SCREEN
 // =================================
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -483,7 +506,9 @@ fun DebtsScreen(
     customers: List<Customer>,
     money: (Double) -> String,
     onAdd: (Customer, Double, Long) -> Unit,
-    onPayment: (Long, Double) -> Unit
+    onPayment: (Long, Double) -> Unit,
+    onEdit: (Debt, Double, Long) -> Unit,
+    onDelete: suspend (Debt) -> Boolean
 ) {
 
     var selectedCustomer by remember {
@@ -517,6 +542,36 @@ fun DebtsScreen(
         it.dueDate < System.currentTimeMillis() &&
         it.paidAmount < it.amount
     }
+
+    var editingDebt by remember {
+        mutableStateOf<Debt?>(null)
+    }
+
+    var editAmount by remember {
+        mutableStateOf("")
+    }
+
+    var editDueDate by remember {
+        mutableStateOf<Long?>(null)
+    }
+
+    var showEditDatePicker by remember {
+        mutableStateOf(false)
+    }
+
+    var showDeleteConfirm by remember {
+        mutableStateOf<Debt?>(null)
+    }
+
+    var deleteMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var isDeleting by remember {
+        mutableStateOf(false)
+    }
+
+    val editScope = rememberCoroutineScope()
 
     LazyColumn(
         Modifier
@@ -696,11 +751,22 @@ fun DebtsScreen(
             DebtItem(
                 debt = debt,
                 money = money,
-                onPayment = onPayment
+                onPayment = onPayment,
+
+                onEditClick = {
+                    editingDebt = debt
+                    editAmount = debt.amount.toString()
+                    editDueDate = debt.dueDate.takeIf { it > 0L }
+                },
+
+                onDeleteClick = {
+                    showDeleteConfirm = debt
+                }
             )
         }
     }
 
+    // ADD DEBT DATE PICKER
     if (showDatePicker) {
 
         DatePickerDialog(
@@ -733,12 +799,11 @@ fun DebtsScreen(
                 }
             }
         ) {
-            DatePicker(
-                state = datePickerState
-            )
+            DatePicker(state = datePickerState)
         }
     }
 
+    // CUSTOMER PICKER
     if (showCustomerPicker) {
 
         AlertDialog(
@@ -826,6 +891,306 @@ fun DebtsScreen(
             }
         )
     }
+
+    // EDIT DEBT DIALOG
+    editingDebt?.let { debt ->
+
+        AlertDialog(
+            onDismissRequest = {
+                editingDebt = null
+            },
+
+            title = {
+                Text("កែប្រែព័ត៌មានកម្ចី")
+            },
+
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+
+                    Text(
+                        "អតិថិជន៖ ${debt.customerName}",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "បានបង់រួច៖ ${money(debt.paidAmount)}",
+                        color = Green
+                    )
+
+                    OutlinedTextField(
+                        value = editAmount,
+                        onValueChange = {
+                            editAmount = it
+                        },
+                        label = {
+                            Text("ចំនួនកម្ចីថ្មី USD")
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            showEditDatePicker = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = null
+                        )
+
+                        Spacer(Modifier.width(8.dp))
+
+                        Text(
+                            editDueDate?.let {
+                                "ថ្ងៃសង៖ ${dateFormat.format(Date(it))}"
+                            } ?: "ជ្រើសរើសថ្ងៃសង"
+                        )
+                    }
+
+                    if (
+                        (editAmount.toDoubleOrNull() ?: 0.0) <
+                        debt.paidAmount
+                    ) {
+                        Text(
+                            "ចំនួនកម្ចីថ្មីមិនអាចតិចជាងប្រាក់ដែលបានបង់រួចទេ។",
+                            color = Red,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newAmount = editAmount.toDoubleOrNull()
+                        val newDueDate = editDueDate
+
+                        if (
+                            newAmount != null &&
+                            newAmount > 0.0 &&
+                            newAmount >= debt.paidAmount &&
+                            newDueDate != null
+                        ) {
+                            onEdit(
+                                debt,
+                                newAmount,
+                                newDueDate
+                            )
+
+                            editingDebt = null
+                        }
+                    },
+                    enabled = (
+                        editAmount.toDoubleOrNull() ?: 0.0
+                    ) >= debt.paidAmount &&
+                        (editAmount.toDoubleOrNull() ?: 0.0) > 0.0 &&
+                        editDueDate != null
+                ) {
+                    Text("រក្សាទុក")
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        editingDebt = null
+                    }
+                ) {
+                    Text("បោះបង់")
+                }
+            }
+        )
+    }
+
+    // EDIT DATE PICKER
+    if (showEditDatePicker && editingDebt != null) {
+
+        key(editingDebt?.id) {
+
+            val editDatePickerState = rememberDatePickerState(
+                initialSelectedDateMillis =
+                    editDueDate?.let {
+                        val calendar = java.util.Calendar.getInstance()
+                        calendar.timeInMillis = it
+                        calendar.set(
+                            java.util.Calendar.HOUR_OF_DAY, 0
+                        )
+                        calendar.set(
+                            java.util.Calendar.MINUTE, 0
+                        )
+                        calendar.set(
+                            java.util.Calendar.SECOND, 0
+                        )
+                        calendar.set(
+                            java.util.Calendar.MILLISECOND, 0
+                        )
+                        calendar.timeInMillis
+                    }
+            )
+
+            DatePickerDialog(
+                onDismissRequest = {
+                    showEditDatePicker = false
+                },
+
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            editDueDate =
+                                editDatePickerState.selectedDateMillis?.let {
+                                    it + 86_400_000L - 1L
+                                }
+
+                            showEditDatePicker = false
+                        }
+                    ) {
+                        Text("យល់ព្រម")
+                    }
+                },
+
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showEditDatePicker = false
+                        }
+                    ) {
+                        Text("បិទ")
+                    }
+                }
+            ) {
+                DatePicker(state = editDatePickerState)
+            }
+        }
+    }
+
+    // DELETE CONFIRMATION
+    showDeleteConfirm?.let { debt ->
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!isDeleting) {
+                    showDeleteConfirm = null
+                }
+            },
+
+            icon = {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = Red
+                )
+            },
+
+            title = {
+                Text("បញ្ជាក់ការលុបកម្ចី")
+            },
+
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+
+                    Text(
+                        "តើអ្នកពិតជាចង់លុបកម្ចីរបស់ ${debt.customerName} មែនទេ?"
+                    )
+
+                    Text(
+                        "ចំនួនកម្ចី៖ ${money(debt.amount)}",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។",
+                        color = Red,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+
+            confirmButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = {
+                        editScope.launch {
+                            isDeleting = true
+
+                            try {
+                                val deleted = onDelete(debt)
+
+                                deleteMessage = if (deleted) {
+                                    "បានលុបកម្ចីដោយជោគជ័យ។"
+                                } else {
+                                    "មិនអាចលុបបានទេ ព្រោះកម្ចីនេះមានប្រវត្តិបង់ប្រាក់។"
+                                }
+
+                                showDeleteConfirm = null
+
+                            } catch (e: Exception) {
+                                deleteMessage =
+                                    "មានបញ្ហាក្នុងការលុបកម្ចី។ សូមព្យាយាមម្ដងទៀត។"
+
+                                showDeleteConfirm = null
+
+                            } finally {
+                                isDeleting = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        if (isDeleting) "កំពុងលុប..." else "លុប",
+                        color = Red
+                    )
+                }
+            },
+
+            dismissButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = {
+                        showDeleteConfirm = null
+                    }
+                ) {
+                    Text("បោះបង់")
+                }
+            }
+        )
+    }
+
+    // DELETE RESULT MESSAGE
+    deleteMessage?.let { message ->
+
+        AlertDialog(
+            onDismissRequest = {
+                deleteMessage = null
+            },
+
+            title = {
+                Text("លទ្ធផល")
+            },
+
+            text = {
+                Text(message)
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleteMessage = null
+                    }
+                ) {
+                    Text("យល់ព្រម")
+                }
+            }
+        )
+    }
 }
 
 // =================================
@@ -836,7 +1201,9 @@ fun DebtsScreen(
 fun DebtItem(
     debt: Debt,
     money: (Double) -> String,
-    onPayment: (Long, Double) -> Unit
+    onPayment: (Long, Double) -> Unit,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
 ) {
 
     var paymentAmount by remember {
@@ -870,10 +1237,38 @@ fun DebtItem(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
-            Text(
-                debt.customerName,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Text(
+                    debt.customerName,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    modifier = Modifier.weight(1f)
+                )
+
+                IconButton(
+                    onClick = onEditClick
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = "Edit Loan",
+                        tint = Navy
+                    )
+                }
+
+                IconButton(
+                    onClick = onDeleteClick
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete Loan",
+                        tint = Red
+                    )
+                }
+            }
 
             if (debt.customerId != null) {
                 Text(
@@ -934,7 +1329,9 @@ fun DebtItem(
                 OutlinedTextField(
                     value = paymentAmount,
                     onValueChange = { paymentAmount = it },
-                    label = { Text("ចំនួនប្រាក់ដែលអតិថិជនបង់") },
+                    label = {
+                        Text("ចំនួនប្រាក់ដែលអតិថិជនបង់")
+                    },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     ),
