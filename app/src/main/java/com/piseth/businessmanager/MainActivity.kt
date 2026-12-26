@@ -53,7 +53,6 @@ data class BusinessMenuItem(
 )
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -72,9 +71,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BusinessApp(dao: BusinessDao) {
-
     var page by remember { mutableStateOf("Home") }
-
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
@@ -83,11 +80,9 @@ fun BusinessApp(dao: BusinessDao) {
     }
 
     LaunchedEffect(Unit) {
-
         val savedKey = SubscriptionManager.getSavedLicenseKey()
 
         if (!savedKey.isNullOrBlank()) {
-
             try {
                 val response = LicenseApi.checkLicenseStatus(savedKey)
 
@@ -101,7 +96,6 @@ fun BusinessApp(dao: BusinessDao) {
                     subscriptionCheckMessage =
                         "មិនអាចផ្ទៀងផ្ទាត់ License ជាមួយ Server បានទេ។"
                 }
-
             } catch (e: Exception) {
                 subscriptionCheckMessage =
                     "មិនអាចភ្ជាប់ទៅ Server បានទេ។"
@@ -135,35 +129,15 @@ fun BusinessApp(dao: BusinessDao) {
     val businessContext = remember(incomes, expenses) {
         buildString {
             appendLine("Currency: USD")
-
-            appendLine(
-                "Total income: ${
-                    String.format(Locale.US, "%.2f", income)
-                }"
-            )
-
-            appendLine(
-                "Total expenses: ${
-                    String.format(Locale.US, "%.2f", expense)
-                }"
-            )
-
-            appendLine(
-                "Net profit/loss: ${
-                    String.format(Locale.US, "%.2f", income - expense)
-                }"
-            )
-
+            appendLine("Total income: ${String.format(Locale.US, "%.2f", income)}")
+            appendLine("Total expenses: ${String.format(Locale.US, "%.2f", expense)}")
+            appendLine("Net profit/loss: ${String.format(Locale.US, "%.2f", income - expense)}")
             appendLine("Income records:")
 
             incomes.sortedByDescending { it.createdAt }
                 .take(20)
                 .forEach {
-                    appendLine(
-                        "${it.title}: ${
-                            String.format(Locale.US, "%.2f", it.amount)
-                        }"
-                    )
+                    appendLine("${it.title}: ${String.format(Locale.US, "%.2f", it.amount)}")
                 }
 
             appendLine("Expense records:")
@@ -171,11 +145,7 @@ fun BusinessApp(dao: BusinessDao) {
             expenses.sortedByDescending { it.createdAt }
                 .take(20)
                 .forEach {
-                    appendLine(
-                        "${it.title}: ${
-                            String.format(Locale.US, "%.2f", it.amount)
-                        }"
-                    )
+                    appendLine("${it.title}: ${String.format(Locale.US, "%.2f", it.amount)}")
                 }
         }.take(4500)
     }
@@ -205,9 +175,7 @@ fun BusinessApp(dao: BusinessDao) {
             secondary = Gold
         )
     ) {
-
         Scaffold(
-
             topBar = {
                 TopAppBar(
                     title = {
@@ -217,7 +185,6 @@ fun BusinessApp(dao: BusinessDao) {
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
-
                             Text(
                                 "BUSINESS MANAGER",
                                 color = Gold,
@@ -225,60 +192,38 @@ fun BusinessApp(dao: BusinessDao) {
                             )
                         }
                     },
-
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Navy
                     )
                 )
             },
-
             bottomBar = {
-                NavigationBar(
-                    containerColor = Color(0xFFF1EAF8)
-                ) {
-
+                NavigationBar(containerColor = Color(0xFFF1EAF8)) {
                     NavigationBarItem(
                         selected = page == "Home",
                         onClick = { page = "Home" },
                         icon = {
-                            Icon(
-                                Icons.Default.Home,
-                                contentDescription = "Home"
-                            )
+                            Icon(Icons.Default.Home, contentDescription = "Home")
                         },
-                        label = {
-                            Text("ដើម")
-                        }
+                        label = { Text("ដើម") }
                     )
 
                     NavigationBarItem(
                         selected = page != "Home",
                         onClick = { page = "Menu" },
                         icon = {
-                            Icon(
-                                Icons.Default.Menu,
-                                contentDescription = "Menu"
-                            )
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
                         },
-                        label = {
-                            Text("Menu")
-                        }
+                        label = { Text("Menu") }
                     )
                 }
             },
-
             containerColor = Bg
-
         ) { padding ->
 
             when (page) {
-
                 "Home" -> HomeScreen(
-                    padding,
-                    income,
-                    expense,
-                    outstandingDebt,
-                    money
+                    padding, income, expense, outstandingDebt, money
                 )
 
                 "Menu" -> {
@@ -296,26 +241,13 @@ fun BusinessApp(dao: BusinessDao) {
                 }
 
                 "Records" -> RecordsScreen(
-                    padding,
-                    records,
-                    money
+                    padding, records, money
                 ) { title, amount, isIncome ->
-
                     scope.launch {
                         if (isIncome) {
-                            dao.insertIncome(
-                                Income(
-                                    title = title,
-                                    amount = amount
-                                )
-                            )
+                            dao.insertIncome(Income(title = title, amount = amount))
                         } else {
-                            dao.insertExpense(
-                                Expense(
-                                    title = title,
-                                    amount = amount
-                                )
-                            )
+                            dao.insertExpense(Expense(title = title, amount = amount))
                         }
                     }
                 }
@@ -325,7 +257,6 @@ fun BusinessApp(dao: BusinessDao) {
                     debts = debts,
                     customers = customers,
                     money = money,
-
                     onAdd = { customer, amount, dueDate ->
                         scope.launch {
                             dao.insertDebt(
@@ -338,7 +269,6 @@ fun BusinessApp(dao: BusinessDao) {
                             )
                         }
                     },
-
                     onPayment = { debtId, amount ->
                         scope.launch {
                             try {
@@ -358,14 +288,13 @@ fun BusinessApp(dao: BusinessDao) {
                                     paidAt = paidAt
                                 )
 
-                                val paymentId =
-                                    dao.recordPayment(payment)
+                                val paymentId = dao.recordPayment(payment)
 
                                 val remaining = (
                                     debtBefore.amount -
                                         debtBefore.paidAmount -
                                         amount
-                                    ).coerceAtLeast(0.0)
+                                ).coerceAtLeast(0.0)
 
                                 receiptData = PaymentReceiptData(
                                     paymentId = paymentId,
@@ -379,14 +308,11 @@ fun BusinessApp(dao: BusinessDao) {
                                     paymentDate = paidAt,
                                     note = payment.note
                                 )
-
                             } catch (e: Exception) {
-                                receiptError = e.message
-                                    ?: "Payment failed"
+                                receiptError = e.message ?: "Payment failed"
                             }
                         }
                     },
-
                     onEdit = { debt, newAmount, newDueDate ->
                         scope.launch {
                             dao.updateDebt(
@@ -397,10 +323,8 @@ fun BusinessApp(dao: BusinessDao) {
                             )
                         }
                     },
-
                     onDelete = { debt ->
-                        val paymentCount =
-                            dao.getPaymentCountByDebt(debt.id)
+                        val paymentCount = dao.getPaymentCountByDebt(debt.id)
 
                         if (paymentCount == 0) {
                             dao.deleteDebt(debt)
@@ -447,7 +371,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V6.0 AI CHAT WITH FEATURE LOCK AND USAGE LIMIT
                 "AI Chat" -> {
                     Box(
                         modifier = Modifier
@@ -456,18 +379,12 @@ fun BusinessApp(dao: BusinessDao) {
                     ) {
                         FeatureGateScreen(
                             feature = PlanFeature.AI_CHAT,
-                            onUpgrade = {
-                                page = "License"
-                            }
+                            onUpgrade = { page = "License" }
                         ) {
                             AIChatScreen(
                                 businessContext = businessContext,
-                                onBack = {
-                                    page = "Menu"
-                                },
-                                onUpgrade = {
-                                    page = "License"
-                                }
+                                onBack = { page = "Menu" },
+                                onUpgrade = { page = "License" }
                             )
                         }
                     }
@@ -513,88 +430,65 @@ fun BusinessApp(dao: BusinessDao) {
                             .padding(padding)
                     ) {
                         LicenseScreen(
-                            onBack = {
-                                page = "Menu"
-                            }
+                            onBack = { page = "Menu" }
+                        )
+                    }
+                }
+
+                // V6.0 NEW SUBSCRIPTION DASHBOARD
+                "Subscription" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        SubscriptionDashboardScreen(
+                            onBack = { page = "Menu" },
+                            onUpgrade = { page = "License" }
                         )
                     }
                 }
 
                 else -> HomeScreen(
-                    padding,
-                    income,
-                    expense,
-                    outstandingDebt,
-                    money
+                    padding, income, expense, outstandingDebt, money
                 )
             }
         }
 
-        // PAYMENT RECEIPT
         receiptData?.let { receipt ->
-
             AlertDialog(
-                onDismissRequest = {
-                    receiptData = null
-                },
-
+                onDismissRequest = { receiptData = null },
                 title = {
                     Text(
                         "បង្កាន់ដៃទទួលប្រាក់\nPayment Receipt",
                         fontWeight = FontWeight.Bold
                     )
                 },
-
                 text = {
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-
+                        Text("លេខបង្កាន់ដៃ / Receipt No.", fontWeight = FontWeight.Bold)
                         Text(
-                            "លេខបង្កាន់ដៃ / Receipt No.",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            "RCT-" + receipt.paymentId
-                                .toString().padStart(6, '0'),
+                            "RCT-" + receipt.paymentId.toString().padStart(6, '0'),
                             color = Green,
                             fontWeight = FontWeight.Bold
                         )
-
                         HorizontalDivider()
-
                         Text("អតិថិជន / Customer: ${receipt.customerName}")
-
+                        Text("ទូរស័ព្ទ / Phone: ${receipt.phone.ifBlank { "-" }}")
+                        Text("បំណុលដើម / Original Debt: ${money(receipt.originalAmount)}")
+                        Text("បានបង់មុន / Previously Paid: ${money(receipt.previousPaid)}")
                         Text(
-                            "ទូរស័ព្ទ / Phone: " +
-                                receipt.phone.ifBlank { "-" }
-                        )
-
-                        Text(
-                            "បំណុលដើម / Original Debt: " +
-                                money(receipt.originalAmount)
-                        )
-
-                        Text(
-                            "បានបង់មុន / Previously Paid: " +
-                                money(receipt.previousPaid)
-                        )
-
-                        Text(
-                            "បានបង់លើកនេះ / This Payment: " +
-                                money(receipt.paymentAmount),
+                            "បានបង់លើកនេះ / This Payment: ${money(receipt.paymentAmount)}",
                             color = Green,
                             fontWeight = FontWeight.Bold
                         )
-
                         Text(
-                            "ប្រាក់នៅសល់ / Remaining: " +
-                                money(receipt.remainingAmount),
+                            "ប្រាក់នៅសល់ / Remaining: ${money(receipt.remainingAmount)}",
                             color = Red,
                             fontWeight = FontWeight.Bold
                         )
-
                         Text(
                             "កាលបរិច្ឆេទ / Date: " +
                                 SimpleDateFormat(
@@ -604,39 +498,24 @@ fun BusinessApp(dao: BusinessDao) {
                         )
                     }
                 },
-
                 confirmButton = {
                     Button(
                         onClick = {
                             try {
-                                val file = ReceiptPdf.createPdf(
-                                    context,
-                                    receipt
-                                )
-
+                                val file = ReceiptPdf.createPdf(context, receipt)
                                 ReceiptPdf.sharePdf(context, file)
-
                             } catch (e: Exception) {
-                                receiptError =
-                                    e.message ?: "PDF creation failed"
+                                receiptError = e.message ?: "PDF creation failed"
                             }
                         }
                     ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = null
-                        )
-
+                        Icon(Icons.Default.Share, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-
                         Text("ចែករំលែក PDF")
                     }
                 },
-
                 dismissButton = {
-                    TextButton(
-                        onClick = { receiptData = null }
-                    ) {
+                    TextButton(onClick = { receiptData = null }) {
                         Text("បិទ / Close")
                     }
                 }
@@ -644,24 +523,12 @@ fun BusinessApp(dao: BusinessDao) {
         }
 
         receiptError?.let { error ->
-
             AlertDialog(
-                onDismissRequest = {
-                    receiptError = null
-                },
-
-                title = {
-                    Text("មានបញ្ហា / Error")
-                },
-
-                text = {
-                    Text(error)
-                },
-
+                onDismissRequest = { receiptError = null },
+                title = { Text("មានបញ្ហា / Error") },
+                text = { Text(error) },
                 confirmButton = {
-                    TextButton(
-                        onClick = { receiptError = null }
-                    ) {
+                    TextButton(onClick = { receiptError = null }) {
                         Text("យល់ព្រម / OK")
                     }
                 }
@@ -671,84 +538,79 @@ fun BusinessApp(dao: BusinessDao) {
 }
 
 // =================================
-// V5.4 BUSINESS MENU SCREEN
+// V6.0 BUSINESS MENU + SUBSCRIPTION
 // =================================
 
 @Composable
 fun BusinessMenuScreen(
     onNavigate: (String) -> Unit
 ) {
-
     val menuItems = listOf(
-
         BusinessMenuItem(
             "Records",
             "ចំណូល និងចំណាយ",
             Icons.Default.ReceiptLong,
             "Records"
         ),
-
         BusinessMenuItem(
             "Debts",
             "គ្រប់គ្រងបំណុល",
             Icons.Default.AccountBalanceWallet,
             "Debts"
         ),
-
         BusinessMenuItem(
             "Customers",
             "គ្រប់គ្រងអតិថិជន",
             Icons.Default.People,
             "Customers"
         ),
-
         BusinessMenuItem(
             "Reports",
             "របាយការណ៍អាជីវកម្ម",
             Icons.Default.BarChart,
             "Reports"
         ),
-
         BusinessMenuItem(
             "AI Advisor",
             "ដំបូន្មានអាជីវកម្ម",
             Icons.Default.AutoAwesome,
             "AI Advisor"
         ),
-
         BusinessMenuItem(
             "AI Chat",
             "ជជែកជាមួយ AI",
             Icons.Default.Chat,
             "AI Chat"
         ),
-
         BusinessMenuItem(
             "Financial",
             "គណនាហិរញ្ញវត្ថុ និង DSR",
             Icons.Default.Calculate,
             "Financial"
         ),
-
         BusinessMenuItem(
             "AI Insight",
             "វិភាគ និងព្យាករណ៍ហិរញ្ញវត្ថុ",
             Icons.Default.TrendingUp,
             "AI Intelligence"
         ),
-
         BusinessMenuItem(
             "Backup",
             "រក្សាទុក និងស្ដារទិន្នន័យ",
             Icons.Default.Backup,
             "Backup"
         ),
-
         BusinessMenuItem(
             "License & Subscription",
             "Activate និងគ្រប់គ្រងសមាជិកភាព",
             Icons.Default.CardMembership,
             "License"
+        ),
+        BusinessMenuItem(
+            "Subscription Dashboard",
+            "មើល Plan និងស្ថានភាពសមាជិកភាព",
+            Icons.Default.Dashboard,
+            "Subscription"
         )
     )
 
@@ -756,67 +618,51 @@ fun BusinessMenuScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-
         contentPadding = PaddingValues(
             top = 20.dp,
             bottom = 24.dp
         ),
-
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-
         item {
-
             Text(
                 "មុខងារទាំងអស់",
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
                 color = Navy
             )
-
             Text(
                 "ALL BUSINESS FEATURES",
                 fontSize = 12.sp,
                 color = Color.Gray,
                 fontWeight = FontWeight.Medium
             )
-
             Spacer(Modifier.height(8.dp))
 
             Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = Navy
-                ),
-
+                colors = CardDefaults.cardColors(containerColor = Navy),
                 shape = RoundedCornerShape(18.dp)
             ) {
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(18.dp),
-
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Icon(
                         Icons.Default.Apps,
                         contentDescription = null,
                         tint = Gold,
                         modifier = Modifier.size(38.dp)
                     )
-
                     Spacer(Modifier.width(14.dp))
-
                     Column {
-
                         Text(
                             "PISETH AI BUSINESS",
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                         )
-
                         Text(
                             "All-in-One Management System",
                             color = Gold,
@@ -825,65 +671,43 @@ fun BusinessMenuScreen(
                     }
                 }
             }
-
             Spacer(Modifier.height(8.dp))
         }
 
         items(menuItems) { item ->
-
             BusinessMenuCard(
                 item = item,
-                onClick = {
-                    onNavigate(item.page)
-                }
+                onClick = { onNavigate(item.page) }
             )
         }
     }
 }
-
-// =================================
-// MENU CARD
-// =================================
 
 @Composable
 fun BusinessMenuCard(
     item: BusinessMenuItem,
     onClick: () -> Unit
 ) {
-
     Card(
         onClick = onClick,
-
         modifier = Modifier
             .fillMaxWidth()
             .height(145.dp),
-
         shape = RoundedCornerShape(16.dp),
-
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(12.dp),
-
             horizontalAlignment = Alignment.CenterHorizontally,
-
             verticalArrangement = Arrangement.Center
         ) {
-
             Box(
                 modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center
             ) {
-
                 Icon(
                     item.icon,
                     contentDescription = item.title,
@@ -891,9 +715,7 @@ fun BusinessMenuCard(
                     modifier = Modifier.size(32.dp)
                 )
             }
-
             Spacer(Modifier.height(8.dp))
-
             Text(
                 item.title,
                 fontSize = 14.sp,
@@ -901,9 +723,7 @@ fun BusinessMenuCard(
                 color = Navy,
                 textAlign = TextAlign.Center
             )
-
             Spacer(Modifier.height(4.dp))
-
             Text(
                 item.subtitle,
                 fontSize = 10.sp,
@@ -927,40 +747,26 @@ fun HomeScreen(
     debt: Double,
     money: (Double) -> String
 ) {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(16.dp),
-
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-
-        Text(
-            "សួស្តី! 👋",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
-
+        Text("សួស្តី! 👋", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text("ទិដ្ឋភាពទូទៅអាជីវកម្ម")
 
         Card(
-            colors = CardDefaults.cardColors(
-                containerColor = Navy
-            ),
-
+            colors = CardDefaults.cardColors(containerColor = Navy),
             shape = RoundedCornerShape(18.dp)
         ) {
-
             Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(20.dp)
             ) {
-
                 Text("ប្រាក់ចំណេញ", color = Color.White)
-
                 Text(
                     money(income - expense),
                     color = Gold,
@@ -976,35 +782,23 @@ fun HomeScreen(
     }
 }
 
-// =================================
-// INFO CARD
-// =================================
-
 @Composable
 fun InfoCard(
     title: String,
     value: String,
     color: Color
 ) {
-
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        )
+        colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(18.dp),
-
             horizontalArrangement = Arrangement.SpaceBetween,
-
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Text(title)
-
             Text(
                 value,
                 color = color,
@@ -1025,7 +819,6 @@ fun RecordsScreen(
     money: (Double) -> String,
     onAdd: (String, Double, Boolean) -> Unit
 ) {
-
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var isIncome by remember { mutableStateOf(true) }
@@ -1035,93 +828,63 @@ fun RecordsScreen(
             .fillMaxSize()
             .padding(padding)
             .padding(16.dp),
-
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-
         item {
-
             Text(
                 "ចំណូល និងចំណាយ",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
             )
-
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 label = { Text("ឈ្មោះប្រតិបត្តិការ") },
                 modifier = Modifier.fillMaxWidth()
             )
-
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = it },
                 label = { Text("ចំនួនទឹកប្រាក់ USD") },
-
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal
                 ),
-
                 modifier = Modifier.fillMaxWidth()
             )
-
             Row {
-
                 FilterChip(
                     selected = isIncome,
                     onClick = { isIncome = true },
                     label = { Text("ចំណូល") }
                 )
-
                 Spacer(Modifier.width(8.dp))
-
                 FilterChip(
                     selected = !isIncome,
                     onClick = { isIncome = false },
                     label = { Text("ចំណាយ") }
                 )
             }
-
             Button(
                 onClick = {
-
                     val value = amount.toDoubleOrNull()
-
-                    if (
-                        title.isNotBlank() &&
-                        value != null &&
-                        value > 0
-                    ) {
-
+                    if (title.isNotBlank() && value != null && value > 0) {
                         onAdd(title.trim(), value, isIncome)
-
                         title = ""
                         amount = ""
                     }
                 },
-
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("រក្សាទុក")
             }
-
             Spacer(Modifier.height(15.dp))
-
-            Text(
-                "ប្រវត្តិប្រតិបត្តិការ",
-                fontWeight = FontWeight.Bold
-            )
+            Text("ប្រវត្តិប្រតិបត្តិការ", fontWeight = FontWeight.Bold)
         }
 
         items(records) { record ->
-
             InfoCard(
                 record.title,
-
-                (if (record.isIncome) "+" else "-") +
-                    money(record.amount),
-
+                (if (record.isIncome) "+" else "-") + money(record.amount),
                 if (record.isIncome) Green else Red
             )
         }
@@ -1144,25 +907,11 @@ fun DebtsScreen(
     onEdit: (Debt, Double, Long) -> Unit,
     onDelete: suspend (Debt) -> Boolean
 ) {
-
-    var selectedCustomer by remember {
-        mutableStateOf<Customer?>(null)
-    }
-
-    var showCustomerPicker by remember {
-        mutableStateOf(false)
-    }
-
+    var selectedCustomer by remember { mutableStateOf<Customer?>(null) }
+    var showCustomerPicker by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
-
-    var showDatePicker by remember {
-        mutableStateOf(false)
-    }
-
-    var selectedDueDate by remember {
-        mutableStateOf<Long?>(null)
-    }
-
+    var showDatePicker by remember { mutableStateOf(false) }
+    var selectedDueDate by remember { mutableStateOf<Long?>(null) }
     val datePickerState = rememberDatePickerState()
 
     val dateFormat = remember {
@@ -1175,32 +924,13 @@ fun DebtsScreen(
             it.paidAmount < it.amount
     }
 
-    var editingDebt by remember {
-        mutableStateOf<Debt?>(null)
-    }
-
+    var editingDebt by remember { mutableStateOf<Debt?>(null) }
     var editAmount by remember { mutableStateOf("") }
-
-    var editDueDate by remember {
-        mutableStateOf<Long?>(null)
-    }
-
-    var showEditDatePicker by remember {
-        mutableStateOf(false)
-    }
-
-    var showDeleteConfirm by remember {
-        mutableStateOf<Debt?>(null)
-    }
-
-    var deleteMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var isDeleting by remember {
-        mutableStateOf(false)
-    }
-
+    var editDueDate by remember { mutableStateOf<Long?>(null) }
+    var showEditDatePicker by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf<Debt?>(null) }
+    var deleteMessage by remember { mutableStateOf<String?>(null) }
+    var isDeleting by remember { mutableStateOf(false) }
     val editScope = rememberCoroutineScope()
 
     LazyColumn(
@@ -1208,48 +938,34 @@ fun DebtsScreen(
             .fillMaxSize()
             .padding(padding)
             .padding(16.dp),
-
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-
         item {
-
-            Text(
-                "គ្រប់គ្រងបំណុល",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text("គ្រប់គ្រងបំណុល", fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
             if (overdueDebts.isNotEmpty()) {
-
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = Color(0xFFFFE5E5)
                     )
                 ) {
-
                     Column(Modifier.padding(14.dp)) {
-
                         Text(
                             "⚠️ បំណុលហួសថ្ងៃសង",
                             color = Red,
                             fontWeight = FontWeight.Bold
                         )
-
                         Text(
                             "មាន ${overdueDebts.size} កម្ចីកំពុងហួសថ្ងៃសង",
                             color = Red
                         )
-
                         Text(
                             "ទឹកប្រាក់នៅសល់៖ " +
                                 money(
                                     overdueDebts.sumOf {
-                                        (it.amount - it.paidAmount)
-                                            .coerceAtLeast(0.0)
+                                        (it.amount - it.paidAmount).coerceAtLeast(0.0)
                                     }
                                 ),
-
                             color = Red,
                             fontWeight = FontWeight.Bold
                         )
@@ -1258,39 +974,20 @@ fun DebtsScreen(
             }
 
             Spacer(Modifier.height(10.dp))
-
-            Text(
-                "ជ្រើសរើសអតិថិជន",
-                fontWeight = FontWeight.Bold
-            )
+            Text("ជ្រើសរើសអតិថិជន", fontWeight = FontWeight.Bold)
 
             OutlinedButton(
                 onClick = { showCustomerPicker = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-
-                Icon(
-                    Icons.Default.Person,
-                    contentDescription = null
-                )
-
+                Icon(Icons.Default.Person, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-
-                Text(
-                    selectedCustomer?.name
-                        ?: "ជ្រើសរើសអតិថិជន"
-                )
-
+                Text(selectedCustomer?.name ?: "ជ្រើសរើសអតិថិជន")
                 Spacer(Modifier.weight(1f))
-
-                Icon(
-                    Icons.Default.ArrowDropDown,
-                    contentDescription = null
-                )
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }
 
             selectedCustomer?.let { customer ->
-
                 Text(
                     "លេខទូរស័ព្ទ: ${customer.phone.ifBlank { "មិនមាន" }}",
                     color = Green,
@@ -1302,11 +999,9 @@ fun DebtsScreen(
                 value = amount,
                 onValueChange = { amount = it },
                 label = { Text("ចំនួនបំណុល USD") },
-
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Decimal
                 ),
-
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1314,14 +1009,8 @@ fun DebtsScreen(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-
-                Icon(
-                    Icons.Default.CalendarMonth,
-                    contentDescription = null
-                )
-
+                Icon(Icons.Default.CalendarMonth, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-
                 Text(
                     selectedDueDate?.let {
                         "ថ្ងៃសង៖ ${dateFormat.format(Date(it))}"
@@ -1331,37 +1020,26 @@ fun DebtsScreen(
 
             Button(
                 onClick = {
-
                     val value = amount.toDoubleOrNull()
                     val customer = selectedCustomer
                     val dueDate = selectedDueDate
 
-                    if (
-                        customer != null &&
-                        value != null &&
-                        value > 0 &&
-                        dueDate != null
-                    ) {
-
+                    if (customer != null && value != null && value > 0 && dueDate != null) {
                         onAdd(customer, value, dueDate)
-
                         selectedCustomer = null
                         amount = ""
                         selectedDueDate = null
                     }
                 },
-
                 enabled = selectedCustomer != null &&
                     (amount.toDoubleOrNull() ?: 0.0) > 0.0 &&
                     selectedDueDate != null,
-
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("បន្ថែមបំណុល")
             }
 
             if (customers.isEmpty()) {
-
                 Text(
                     "សូមបន្ថែមអតិថិជនក្នុងផ្ទាំង Customers ជាមុនសិន។",
                     color = Red,
@@ -1370,137 +1048,87 @@ fun DebtsScreen(
             }
 
             Spacer(Modifier.height(15.dp))
-
-            Text(
-                "បញ្ជីបំណុលអតិថិជន",
-                fontWeight = FontWeight.Bold
-            )
+            Text("បញ្ជីបំណុលអតិថិជន", fontWeight = FontWeight.Bold)
         }
 
         items(debts, key = { "debt_${it.id}" }) { debt ->
-
             DebtItem(
                 debt = debt,
                 money = money,
                 onPayment = onPayment,
-
                 onEditClick = {
                     editingDebt = debt
                     editAmount = debt.amount.toString()
                     editDueDate = debt.dueDate.takeIf { it > 0L }
                 },
-
-                onDeleteClick = {
-                    showDeleteConfirm = debt
-                }
+                onDeleteClick = { showDeleteConfirm = debt }
             )
         }
     }
 
     if (showDatePicker) {
-
         DatePickerDialog(
-            onDismissRequest = {
-                showDatePicker = false
-            },
-
+            onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-
-                        selectedDueDate =
-                            datePickerState.selectedDateMillis?.let {
-                                it + 86_400_000L - 1L
-                            }
-
+                        selectedDueDate = datePickerState.selectedDateMillis?.let {
+                            it + 86_400_000L - 1L
+                        }
                         showDatePicker = false
                     }
                 ) {
                     Text("យល់ព្រម")
                 }
             },
-
             dismissButton = {
-                TextButton(
-                    onClick = { showDatePicker = false }
-                ) {
+                TextButton(onClick = { showDatePicker = false }) {
                     Text("បិទ")
                 }
             }
-
         ) {
             DatePicker(state = datePickerState)
         }
     }
 
     if (showCustomerPicker) {
-
         AlertDialog(
-            onDismissRequest = {
-                showCustomerPicker = false
-            },
-
-            title = {
-                Text("ជ្រើសរើសអតិថិជន")
-            },
-
+            onDismissRequest = { showCustomerPicker = false },
+            title = { Text("ជ្រើសរើសអតិថិជន") },
             text = {
-
                 if (customers.isEmpty()) {
-
                     Text("មិនទាន់មានអតិថិជនទេ។")
-
                 } else {
-
                     LazyColumn(
                         modifier = Modifier.heightIn(max = 350.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-
-                        items(
-                            customers,
-                            key = { "customer_${it.id}" }
-                        ) { customer ->
-
+                        items(customers, key = { "customer_${it.id}" }) { customer ->
                             Card(
                                 onClick = {
                                     selectedCustomer = customer
                                     showCustomerPicker = false
                                 },
-
                                 colors = CardDefaults.cardColors(
                                     containerColor = Color.White
                                 )
                             ) {
-
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(12.dp),
-
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-
                                     Icon(
                                         Icons.Default.Person,
                                         contentDescription = null,
                                         tint = Navy
                                     )
-
                                     Spacer(Modifier.width(10.dp))
-
                                     Column {
-
+                                        Text(customer.name, fontWeight = FontWeight.Bold)
                                         Text(
-                                            customer.name,
-                                            fontWeight = FontWeight.Bold
-                                        )
-
-                                        Text(
-                                            customer.phone.ifBlank {
-                                                "គ្មានលេខទូរស័ព្ទ"
-                                            },
-
+                                            customer.phone.ifBlank { "គ្មានលេខទូរស័ព្ទ" },
                                             fontSize = 12.sp,
                                             color = Color.Gray
                                         )
@@ -1511,11 +1139,8 @@ fun DebtsScreen(
                     }
                 }
             },
-
             confirmButton = {
-                TextButton(
-                    onClick = { showCustomerPicker = false }
-                ) {
+                TextButton(onClick = { showCustomerPicker = false }) {
                     Text("បិទ")
                 }
             }
@@ -1523,59 +1148,30 @@ fun DebtsScreen(
     }
 
     editingDebt?.let { debt ->
-
         AlertDialog(
-            onDismissRequest = {
-                editingDebt = null
-            },
-
-            title = {
-                Text("កែប្រែព័ត៌មានកម្ចី")
-            },
-
+            onDismissRequest = { editingDebt = null },
+            title = { Text("កែប្រែព័ត៌មានកម្ចី") },
             text = {
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-
-                    Text(
-                        "អតិថិជន៖ ${debt.customerName}",
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        "បានបង់រួច៖ ${money(debt.paidAmount)}",
-                        color = Green
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("អតិថិជន៖ ${debt.customerName}", fontWeight = FontWeight.Bold)
+                    Text("បានបង់រួច៖ ${money(debt.paidAmount)}", color = Green)
 
                     OutlinedTextField(
                         value = editAmount,
                         onValueChange = { editAmount = it },
                         label = { Text("ចំនួនកម្ចីថ្មី USD") },
-
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal
                         ),
-
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     OutlinedButton(
-                        onClick = {
-                            showEditDatePicker = true
-                        },
-
+                        onClick = { showEditDatePicker = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
-                        Icon(
-                            Icons.Default.CalendarMonth,
-                            contentDescription = null
-                        )
-
+                        Icon(Icons.Default.CalendarMonth, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-
                         Text(
                             editDueDate?.let {
                                 "ថ្ងៃសង៖ ${dateFormat.format(Date(it))}"
@@ -1583,11 +1179,7 @@ fun DebtsScreen(
                         )
                     }
 
-                    if (
-                        (editAmount.toDoubleOrNull() ?: 0.0) <
-                        debt.paidAmount
-                    ) {
-
+                    if ((editAmount.toDoubleOrNull() ?: 0.0) < debt.paidAmount) {
                         Text(
                             "ចំនួនកម្ចីថ្មីមិនអាចតិចជាងប្រាក់ដែលបានបង់រួចទេ។",
                             color = Red,
@@ -1596,12 +1188,9 @@ fun DebtsScreen(
                     }
                 }
             },
-
             confirmButton = {
-
                 TextButton(
                     onClick = {
-
                         val newAmount = editAmount.toDoubleOrNull()
                         val newDueDate = editDueDate
 
@@ -1611,30 +1200,19 @@ fun DebtsScreen(
                             newAmount >= debt.paidAmount &&
                             newDueDate != null
                         ) {
-
-                            onEdit(
-                                debt,
-                                newAmount,
-                                newDueDate
-                            )
-
+                            onEdit(debt, newAmount, newDueDate)
                             editingDebt = null
                         }
                     },
-
-                    enabled = (editAmount.toDoubleOrNull() ?: 0.0) >=
-                        debt.paidAmount &&
+                    enabled = (editAmount.toDoubleOrNull() ?: 0.0) >= debt.paidAmount &&
                         (editAmount.toDoubleOrNull() ?: 0.0) > 0.0 &&
                         editDueDate != null
                 ) {
                     Text("រក្សាទុក")
                 }
             },
-
             dismissButton = {
-                TextButton(
-                    onClick = { editingDebt = null }
-                ) {
+                TextButton(onClick = { editingDebt = null }) {
                     Text("បោះបង់")
                 }
             }
@@ -1642,71 +1220,38 @@ fun DebtsScreen(
     }
 
     if (showEditDatePicker && editingDebt != null) {
-
         key(editingDebt?.id) {
-
             val editDatePickerState = rememberDatePickerState(
                 initialSelectedDateMillis = editDueDate?.let {
-
                     val calendar = java.util.Calendar.getInstance()
-
                     calendar.timeInMillis = it
-
-                    calendar.set(
-                        java.util.Calendar.HOUR_OF_DAY,
-                        0
-                    )
-
-                    calendar.set(
-                        java.util.Calendar.MINUTE,
-                        0
-                    )
-
-                    calendar.set(
-                        java.util.Calendar.SECOND,
-                        0
-                    )
-
-                    calendar.set(
-                        java.util.Calendar.MILLISECOND,
-                        0
-                    )
-
+                    calendar.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    calendar.set(java.util.Calendar.MINUTE, 0)
+                    calendar.set(java.util.Calendar.SECOND, 0)
+                    calendar.set(java.util.Calendar.MILLISECOND, 0)
                     calendar.timeInMillis
                 }
             )
 
             DatePickerDialog(
-                onDismissRequest = {
-                    showEditDatePicker = false
-                },
-
+                onDismissRequest = { showEditDatePicker = false },
                 confirmButton = {
                     TextButton(
                         onClick = {
-
-                            editDueDate =
-                                editDatePickerState.selectedDateMillis?.let {
-                                    it + 86_400_000L - 1L
-                                }
-
+                            editDueDate = editDatePickerState.selectedDateMillis?.let {
+                                it + 86_400_000L - 1L
+                            }
                             showEditDatePicker = false
                         }
                     ) {
                         Text("យល់ព្រម")
                     }
                 },
-
                 dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showEditDatePicker = false
-                        }
-                    ) {
+                    TextButton(onClick = { showEditDatePicker = false }) {
                         Text("បិទ")
                     }
                 }
-
             ) {
                 DatePicker(state = editDatePickerState)
             }
@@ -1714,41 +1259,18 @@ fun DebtsScreen(
     }
 
     showDeleteConfirm?.let { debt ->
-
         AlertDialog(
             onDismissRequest = {
-                if (!isDeleting) {
-                    showDeleteConfirm = null
-                }
+                if (!isDeleting) showDeleteConfirm = null
             },
-
             icon = {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = Red
-                )
+                Icon(Icons.Default.Delete, contentDescription = null, tint = Red)
             },
-
-            title = {
-                Text("បញ្ជាក់ការលុបកម្ចី")
-            },
-
+            title = { Text("បញ្ជាក់ការលុបកម្ចី") },
             text = {
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-
-                    Text(
-                        "តើអ្នកពិតជាចង់លុបកម្ចីរបស់ ${debt.customerName} មែនទេ?"
-                    )
-
-                    Text(
-                        "ចំនួនកម្ចី៖ ${money(debt.amount)}",
-                        fontWeight = FontWeight.Bold
-                    )
-
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("តើអ្នកពិតជាចង់លុបកម្ចីរបស់ ${debt.customerName} មែនទេ?")
+                    Text("ចំនួនកម្ចី៖ ${money(debt.amount)}", fontWeight = FontWeight.Bold)
                     Text(
                         "សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។",
                         color = Red,
@@ -1756,57 +1278,40 @@ fun DebtsScreen(
                     )
                 }
             },
-
             confirmButton = {
-
                 TextButton(
                     enabled = !isDeleting,
-
                     onClick = {
-
                         editScope.launch {
-
                             isDeleting = true
-
                             try {
-
                                 val deleted = onDelete(debt)
-
                                 deleteMessage = if (deleted) {
                                     "បានលុបកម្ចីដោយជោគជ័យ។"
                                 } else {
                                     "មិនអាចលុបបានទេ ព្រោះកម្ចីនេះមានប្រវត្តិបង់ប្រាក់។"
                                 }
-
                                 showDeleteConfirm = null
-
                             } catch (e: Exception) {
-
                                 deleteMessage =
                                     "មានបញ្ហាក្នុងការលុបកម្ចី។ សូមព្យាយាមម្ដងទៀត។"
-
                                 showDeleteConfirm = null
-
                             } finally {
                                 isDeleting = false
                             }
                         }
                     }
                 ) {
-
                     Text(
                         if (isDeleting) "កំពុងលុប..." else "លុប",
                         color = Red
                     )
                 }
             },
-
             dismissButton = {
                 TextButton(
                     enabled = !isDeleting,
-                    onClick = {
-                        showDeleteConfirm = null
-                    }
+                    onClick = { showDeleteConfirm = null }
                 ) {
                     Text("បោះបង់")
                 }
@@ -1815,26 +1320,12 @@ fun DebtsScreen(
     }
 
     deleteMessage?.let { message ->
-
         AlertDialog(
-            onDismissRequest = {
-                deleteMessage = null
-            },
-
-            title = {
-                Text("លទ្ធផល")
-            },
-
-            text = {
-                Text(message)
-            },
-
+            onDismissRequest = { deleteMessage = null },
+            title = { Text("លទ្ធផល") },
+            text = { Text(message) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        deleteMessage = null
-                    }
-                ) {
+                TextButton(onClick = { deleteMessage = null }) {
                     Text("យល់ព្រម")
                 }
             }
@@ -1854,80 +1345,51 @@ fun DebtItem(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    var paymentAmount by remember { mutableStateOf("") }
 
-    var paymentAmount by remember {
-        mutableStateOf("")
-    }
-
-    val remaining = (
-        debt.amount - debt.paidAmount
-    ).coerceAtLeast(0.0)
-
-    val isOverdue =
-        debt.dueDate > 0L &&
-            debt.dueDate < System.currentTimeMillis() &&
-            remaining > 0.0
+    val remaining = (debt.amount - debt.paidAmount).coerceAtLeast(0.0)
+    val isOverdue = debt.dueDate > 0L &&
+        debt.dueDate < System.currentTimeMillis() &&
+        remaining > 0.0
 
     val dateFormat = remember {
-        SimpleDateFormat(
-            "dd/MM/yyyy",
-            Locale.getDefault()
-        )
+        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
     }
 
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        )
+        colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
                     debt.customerName,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
                     modifier = Modifier.weight(1f)
                 )
-
                 IconButton(onClick = onEditClick) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Edit Loan",
-                        tint = Navy
-                    )
+                    Icon(Icons.Default.Edit, contentDescription = "Edit Loan", tint = Navy)
                 }
-
                 IconButton(onClick = onDeleteClick) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "Delete Loan",
-                        tint = Red
-                    )
+                    Icon(Icons.Default.Delete, contentDescription = "Delete Loan", tint = Red)
                 }
             }
 
             if (debt.customerId != null) {
-
                 Text(
                     "បានភ្ជាប់ជាមួយ Customer ID: ${debt.customerId}",
                     color = Green,
                     fontSize = 11.sp
                 )
-
             } else {
-
                 Text(
                     "បំណុលចាស់ - មិនទាន់ភ្ជាប់អតិថិជន",
                     color = Color.Gray,
@@ -1936,7 +1398,6 @@ fun DebtItem(
             }
 
             if (debt.dueDate > 0L) {
-
                 Text(
                     "ថ្ងៃកំណត់សង៖ ${dateFormat.format(Date(debt.dueDate))}",
                     color = if (isOverdue) Red else Navy,
@@ -1944,35 +1405,14 @@ fun DebtItem(
                 )
 
                 if (isOverdue) {
-
-                    Text(
-                        "⚠️ ហួសថ្ងៃសង",
-                        color = Red,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("⚠️ ហួសថ្ងៃសង", color = Red, fontWeight = FontWeight.Bold)
                 } else if (remaining <= 0.0) {
-
-                    Text(
-                        "បានទូទាត់រួច",
-                        color = Green,
-                        fontWeight = FontWeight.Bold
-                    )
-
+                    Text("បានទូទាត់រួច", color = Green, fontWeight = FontWeight.Bold)
                 } else {
-
-                    Text(
-                        "កំពុងរង់ចាំការសង",
-                        color = Green
-                    )
+                    Text("កំពុងរង់ចាំការសង", color = Green)
                 }
-
             } else {
-
-                Text(
-                    "មិនទាន់កំណត់ថ្ងៃសង",
-                    color = Color.Gray
-                )
+                Text("មិនទាន់កំណត់ថ្ងៃសង", color = Color.Gray)
             }
 
             InfoCard("បំណុលដើម", money(debt.amount), Navy)
@@ -1980,58 +1420,32 @@ fun DebtItem(
             InfoCard("នៅសល់", money(remaining), Red)
 
             if (remaining > 0.0) {
-
                 OutlinedTextField(
                     value = paymentAmount,
                     onValueChange = { paymentAmount = it },
-                    label = {
-                        Text("ចំនួនប្រាក់ដែលអតិថិជនបង់")
-                    },
-
+                    label = { Text("ចំនួនប្រាក់ដែលអតិថិជនបង់") },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal
                     ),
-
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Button(
                     onClick = {
-
                         val value = paymentAmount.toDoubleOrNull()
-
-                        if (
-                            value != null &&
-                            value > 0 &&
-                            value <= remaining
-                        ) {
-
+                        if (value != null && value > 0 && value <= remaining) {
                             onPayment(debt.id, value)
-
                             paymentAmount = ""
                         }
                     },
-
                     modifier = Modifier.fillMaxWidth()
                 ) {
-
-                    Icon(
-                        Icons.Default.Payments,
-                        contentDescription = null
-                    )
-
+                    Icon(Icons.Default.Payments, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-
                     Text("កត់ត្រាការបង់ប្រាក់")
                 }
-
             } else {
-
-                Text(
-                    "បានទូទាត់រួចរាល់",
-                    color = Green,
-                    fontWeight = FontWeight.Bold
-                )
+                Text("បានទូទាត់រួចរាល់", color = Green, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -2049,22 +1463,14 @@ fun ReportsScreen(
     debt: Double,
     money: (Double) -> String
 ) {
-
     Column(
         Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(16.dp),
-
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-
-        Text(
-            "របាយការណ៍",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold
-        )
-
+        Text("របាយការណ៍", fontSize = 22.sp, fontWeight = FontWeight.Bold)
         InfoCard("ចំណូល", money(income), Green)
         InfoCard("ចំណាយ", money(expense), Red)
         InfoCard("ប្រាក់ចំណេញ", money(income - expense), Navy)
