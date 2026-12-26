@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.*
+import com.piseth.businessmanager.subscription.FeatureAccessManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,7 +28,6 @@ import java.util.Locale
 
 private val CustomerNavy = Color(0xFF101827)
 private val CustomerGold = Color(0xFFD6AD55)
-private val CustomerBg = Color(0xFFF4F6FA)
 private val CustomerGreen = Color(0xFF16865B)
 private val CustomerRed = Color(0xFFC44848)
 
@@ -63,21 +63,27 @@ fun CustomerScreen(dao: BusinessDao) {
         mutableStateOf<Customer?>(null)
     }
 
-    var showForm by remember {
-        mutableStateOf(false)
-    }
+    var showForm by remember { mutableStateOf(false) }
+    var deleteWarning by remember { mutableStateOf(false) }
+    var showUpgradeDialog by remember { mutableStateOf(false) }
 
-    var deleteWarning by remember {
-        mutableStateOf(false)
-    }
+    var planRefresh by remember { mutableIntStateOf(0) }
 
     val money: (Double) -> String = {
         "$" + String.format(Locale.US, "%.2f", it)
     }
 
+    val customerLimit = remember(planRefresh) {
+        FeatureAccessManager.getCurrentPlan().maxCustomers
+    }
+
+    val canAddCustomer = remember(customers.size, planRefresh) {
+        FeatureAccessManager.canAddCustomer(customers.size)
+    }
+
     val filteredCustomers = customers.filter {
         it.name.contains(search, ignoreCase = true) ||
-        it.phone.contains(search, ignoreCase = true)
+            it.phone.contains(search, ignoreCase = true)
     }
 
     fun clearForm() {
@@ -138,6 +144,16 @@ fun CustomerScreen(dao: BusinessDao) {
                 color = Color.Gray
             )
 
+            Text(
+                text = if (customerLimit < 0) {
+                    "Customer Limit: ${customers.size} / Unlimited"
+                } else {
+                    "Customer Limit: ${customers.size} / $customerLimit"
+                },
+                color = CustomerNavy,
+                fontWeight = FontWeight.SemiBold
+            )
+
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -151,7 +167,12 @@ fun CustomerScreen(dao: BusinessDao) {
             Button(
                 onClick = {
                     clearForm()
-                    showForm = true
+
+                    if (FeatureAccessManager.canAddCustomer(customers.size)) {
+                        showForm = true
+                    } else {
+                        showUpgradeDialog = true
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
@@ -267,7 +288,6 @@ fun CustomerScreen(dao: BusinessDao) {
                                     OutlinedButton(
                                         onClick = {
                                             deletingCustomer = customer
-                                            deleteWarning = false
                                         },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.outlinedButtonColors(
@@ -342,23 +362,37 @@ fun CustomerScreen(dao: BusinessDao) {
                     onClick = {
                         if (name.isNotBlank()) {
 
-                            val customer = Customer(
-                                id = editingCustomer?.id ?: 0,
-                                name = name.trim(),
-                                phone = phone.trim(),
-                                address = address.trim(),
-                                notes = notes.trim(),
-                                createdAt = editingCustomer?.createdAt
-                                    ?: System.currentTimeMillis()
-                            )
+                            val isNewCustomer = editingCustomer == null
 
                             scope.launch {
-                                if (editingCustomer == null) {
+
+                                // Check limit again before insertion.
+                                if (
+                                    isNewCustomer &&
+                                    !FeatureAccessManager.canAddCustomer(customers.size)
+                                ) {
+                                    showForm = false
+                                    showUpgradeDialog = true
+                                    return@launch
+                                }
+
+                                val customer = Customer(
+                                    id = editingCustomer?.id ?: 0,
+                                    name = name.trim(),
+                                    phone = phone.trim(),
+                                    address = address.trim(),
+                                    notes = notes.trim(),
+                                    createdAt = editingCustomer?.createdAt
+                                        ?: System.currentTimeMillis()
+                                )
+
+                                if (isNewCustomer) {
                                     dao.insertCustomer(customer)
                                 } else {
                                     dao.updateCustomer(customer)
                                 }
 
+                                planRefresh++
                                 clearForm()
                             }
                         }
@@ -371,6 +405,34 @@ fun CustomerScreen(dao: BusinessDao) {
             dismissButton = {
                 TextButton(onClick = { clearForm() }) {
                     Text("បោះបង់")
+                }
+            }
+        )
+    }
+
+    // SUBSCRIPTION UPGRADE DIALOG
+
+    if (showUpgradeDialog) {
+
+        AlertDialog(
+            onDismissRequest = {
+                showUpgradeDialog = false
+            },
+            title = {
+                Text("Customer Limit Reached")
+            },
+            text = {
+                Text(
+                    "អ្នកបានប្រើប្រាស់ចំនួនអតិថិជនអតិបរមារបស់ Plan បច្ចុប្បន្នហើយ។ សូម Upgrade ទៅ Professional ឬ Premium ដើម្បីបន្ថែមអតិថិជន។"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUpgradeDialog = false
+                    }
+                ) {
+                    Text("យល់ព្រម")
                 }
             }
         )
@@ -460,10 +522,7 @@ fun CustomerProfileScreen(
 ) {
 
     val totalLoan = debts.sumOf { it.amount }
-
-    val totalPaid = debts.sumOf {
-        it.paidAmount
-    }
+    val totalPaid = debts.sumOf { it.paidAmount }
 
     val outstanding = debts.sumOf {
         (it.amount - it.paidAmount).coerceAtLeast(0.0)
@@ -473,13 +532,13 @@ fun CustomerProfileScreen(
 
     val activeCount = debts.count {
         it.paidAmount < it.amount &&
-        (it.dueDate == 0L || it.dueDate >= now)
+            (it.dueDate == 0L || it.dueDate >= now)
     }
 
     val overdueCount = debts.count {
         it.paidAmount < it.amount &&
-        it.dueDate > 0L &&
-        it.dueDate < now
+            it.dueDate > 0L &&
+            it.dueDate < now
     }
 
     val paidCount = debts.count {
@@ -582,23 +641,9 @@ fun CustomerProfileScreen(
                 color = CustomerNavy
             )
 
-            ProfileInfoCard(
-                "Total Loan",
-                money(totalLoan),
-                CustomerNavy
-            )
-
-            ProfileInfoCard(
-                "Total Paid",
-                money(totalPaid),
-                CustomerGreen
-            )
-
-            ProfileInfoCard(
-                "Outstanding Balance",
-                money(outstanding),
-                CustomerRed
-            )
+            ProfileInfoCard("Total Loan", money(totalLoan), CustomerNavy)
+            ProfileInfoCard("Total Paid", money(totalPaid), CustomerGreen)
+            ProfileInfoCard("Outstanding Balance", money(outstanding), CustomerRed)
 
             Text(
                 "Loan Status",
@@ -606,23 +651,9 @@ fun CustomerProfileScreen(
                 fontSize = 18.sp
             )
 
-            ProfileInfoCard(
-                "Active Loans",
-                activeCount.toString(),
-                CustomerNavy
-            )
-
-            ProfileInfoCard(
-                "Paid Loans",
-                paidCount.toString(),
-                CustomerGreen
-            )
-
-            ProfileInfoCard(
-                "Overdue Loans",
-                overdueCount.toString(),
-                CustomerRed
-            )
+            ProfileInfoCard("Active Loans", activeCount.toString(), CustomerNavy)
+            ProfileInfoCard("Paid Loans", paidCount.toString(), CustomerGreen)
+            ProfileInfoCard("Overdue Loans", overdueCount.toString(), CustomerRed)
 
             Text(
                 "Loan Details",
@@ -637,8 +668,6 @@ fun CustomerProfileScreen(
                 )
             }
         }
-
-        // FIXED: UNIQUE LOAN KEYS
 
         items(
             debts,
@@ -691,7 +720,6 @@ fun CustomerProfileScreen(
         }
 
         item {
-
             Text(
                 "Payment History",
                 fontSize = 20.sp,
@@ -705,8 +733,6 @@ fun CustomerProfileScreen(
                 )
             }
         }
-
-        // FIXED: UNIQUE PAYMENT KEYS
 
         items(
             customerPayments,
