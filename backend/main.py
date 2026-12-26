@@ -6,15 +6,21 @@ from datetime import datetime
 # Import AI Chat router
 from ai_chat import router as ai_chat_router
 
+# Import License System router
+from license_system import router as license_router
+
 
 app = FastAPI(
     title="PISETH AI BUSINESS MANAGER",
-    version="5.1.0",
-    description="AI Business Advisor and AI Chat Backend API"
+    version="6.0.0",
+    description="AI Business Manager and License Management API"
 )
 
 # Connect AI Chat API
 app.include_router(ai_chat_router)
+
+# Connect License System API
+app.include_router(license_router)
 
 
 # ==============================
@@ -60,7 +66,7 @@ def home():
     return {
         "status": "online",
         "project": "PISETH AI BUSINESS MANAGER",
-        "version": "5.1.0"
+        "version": "6.0.0"
     }
 
 
