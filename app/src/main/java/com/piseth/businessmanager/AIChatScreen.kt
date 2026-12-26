@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager
 
 import androidx.compose.foundation.background
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import kotlinx.coroutines.launch
+import com.piseth.businessmanager.subscription.SubscriptionManager
 
 private val ChatGold = Color(0xFFD6AD55)
 private val ChatBackground = Color(0xFF090B10)
@@ -32,7 +32,8 @@ private data class ChatMessage(
 @Composable
 fun AIChatScreen(
     onBack: () -> Unit = {},
-    businessContext: String = ""
+    businessContext: String = "",
+    onUpgrade: () -> Unit = {}
 ) {
     val messages = remember {
         mutableStateListOf<ChatMessage>()
@@ -42,8 +43,34 @@ fun AIChatScreen(
     var isSending by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
 
+    var monthlyUsage by remember {
+        mutableIntStateOf(
+            SubscriptionManager.getMonthlyAIChatUsage()
+        )
+    }
+
+    var monthlyLimit by remember {
+        mutableIntStateOf(
+            SubscriptionManager.getMonthlyAIChatLimit()
+        )
+    }
+
+    var remainingChats by remember {
+        mutableIntStateOf(
+            SubscriptionManager.getRemainingAIChats()
+        )
+    }
+
     val scope = rememberCoroutineScope()
     val keyboard = LocalSoftwareKeyboardController.current
+
+    fun refreshUsage() {
+        monthlyUsage = SubscriptionManager.getMonthlyAIChatUsage()
+        monthlyLimit = SubscriptionManager.getMonthlyAIChatLimit()
+        remainingChats = SubscriptionManager.getRemainingAIChats()
+    }
+
+    val canSendAIChat = SubscriptionManager.canUseAIChat()
 
     Column(
         modifier = Modifier
@@ -77,6 +104,67 @@ fun AIChatScreen(
                     "AI Business Assistant",
                     color = ChatMuted,
                     fontSize = 12.sp
+                )
+            }
+        }
+
+        // MONTHLY USAGE
+        Surface(
+            color = ChatPanel,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp)
+            ) {
+                Text(
+                    text = if (monthlyLimit < 0) {
+                        "AI Chat Usage: $monthlyUsage / Unlimited"
+                    } else {
+                        "AI Chat Usage: $monthlyUsage / $monthlyLimit"
+                    },
+                    color = ChatGold,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                if (monthlyLimit > 0) {
+                    LinearProgressIndicator(
+                        progress = {
+                            (monthlyUsage.toFloat() / monthlyLimit)
+                                .coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = ChatGold,
+                        trackColor = ChatBackground
+                    )
+                }
+
+                Text(
+                    text = when {
+                        monthlyLimit < 0 ->
+                            "Unlimited AI Chat"
+
+                        remainingChats <= 0 ->
+                            "Monthly AI Chat limit reached"
+
+                        else ->
+                            "Remaining this month: $remainingChats"
+                    },
+                    color = if (remainingChats <= 0 &&
+                        monthlyLimit >= 0
+                    ) {
+                        Color(0xFFFF7777)
+                    } else {
+                        ChatMuted
+                    },
+                    fontSize = 11.sp
                 )
             }
         }
@@ -198,6 +286,46 @@ fun AIChatScreen(
             )
         }
 
+        // UPGRADE BUTTON WHEN LIMIT REACHED
+        if (!canSendAIChat) {
+            Surface(
+                color = ChatPanel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        "AI Chat មិនអាចប្រើបានទេ",
+                        color = Color(0xFFFF7777),
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        "សូម Upgrade Plan ដើម្បីប្រើ AI Chat បន្ត។",
+                        color = ChatMuted,
+                        fontSize = 12.sp
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Button(
+                        onClick = onUpgrade,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ChatGold,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text("Upgrade Plan")
+                    }
+                }
+            }
+        }
+
         // INPUT
         Row(
             modifier = Modifier
@@ -216,7 +344,7 @@ fun AIChatScreen(
                         color = ChatMuted
                     )
                 },
-                enabled = !isSending,
+                enabled = !isSending && canSendAIChat,
                 maxLines = 4,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
@@ -239,6 +367,16 @@ fun AIChatScreen(
                     val question = input.trim()
 
                     if (question.isNotEmpty() && !isSending) {
+
+                        refreshUsage()
+
+                        if (!SubscriptionManager.canUseAIChat()) {
+                            refreshUsage()
+                            errorMessage =
+                                "អ្នកបានប្រើ AI Chat អស់ចំនួនកំណត់ប្រចាំខែហើយ។ សូម Upgrade Plan។"
+                            return@Button
+                        }
+
                         input = ""
                         errorMessage = ""
 
@@ -257,9 +395,17 @@ fun AIChatScreen(
                                     businessContext = businessContext
                                 )
 
+                                if (!SubscriptionManager.recordSuccessfulAIChat()) {
+                                    errorMessage =
+                                        "មិនអាចកត់ត្រាការប្រើប្រាស់ AI Chat បានទេ។"
+                                }
+
                                 messages.add(
                                     ChatMessage(answer, false)
                                 )
+
+                                refreshUsage()
+
                             } catch (e: Exception) {
                                 errorMessage = e.message
                                     ?: "Unable to connect to AI."
@@ -272,11 +418,14 @@ fun AIChatScreen(
                                 )
                             } finally {
                                 isSending = false
+                                refreshUsage()
                             }
                         }
                     }
                 },
-                enabled = input.isNotBlank() && !isSending,
+                enabled = input.isNotBlank() &&
+                    !isSending &&
+                    canSendAIChat,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ChatGold,
                     contentColor = Color.Black
