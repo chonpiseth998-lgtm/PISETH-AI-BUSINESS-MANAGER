@@ -455,7 +455,11 @@ fun BusinessApp(dao: BusinessDao) {
                 }
 
                 // V6.0: AI CHAT WITH SUBSCRIPTION FEATURE LOCK
-                "AI Chat" -> {
+                "AI Chat"AIChatScreen(
+    businessContext = businessContext,
+    onBack = { page = "Menu" },
+    onUpgrade = { page = "License" }
+) -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
