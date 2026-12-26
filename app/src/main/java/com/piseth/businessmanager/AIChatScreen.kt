@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager
 
 import androidx.compose.foundation.background
@@ -5,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,10 +13,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import kotlinx.coroutines.launch
 
 private val ChatGold = Color(0xFFD6AD55)
@@ -31,7 +31,8 @@ private data class ChatMessage(
 
 @Composable
 fun AIChatScreen(
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    businessContext: String = ""
 ) {
     val messages = remember {
         mutableStateListOf<ChatMessage>()
@@ -59,14 +60,10 @@ fun AIChatScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onBack) {
-                Text(
-                    "‹ Back",
-                    color = ChatGold,
-                    fontSize = 16.sp
-                )
+                Text("‹ Back", color = ChatGold)
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
 
             Column {
                 Text(
@@ -84,6 +81,30 @@ fun AIChatScreen(
             }
         }
 
+        // BUSINESS DATA STATUS
+        Surface(
+            color = ChatPanel,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text(
+                text = if (businessContext.isNotBlank()) {
+                    "✓ Business data connected"
+                } else {
+                    "Business data not available"
+                },
+                color = if (businessContext.isNotBlank()) {
+                    ChatGold
+                } else {
+                    ChatMuted
+                },
+                fontSize = 12.sp,
+                modifier = Modifier.padding(10.dp)
+            )
+        }
+
         // CHAT MESSAGES
         if (messages.isEmpty()) {
             Box(
@@ -95,11 +116,7 @@ fun AIChatScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        "✦",
-                        color = ChatGold,
-                        fontSize = 42.sp
-                    )
+                    Text("✦", color = ChatGold, fontSize = 42.sp)
 
                     Text(
                         "Welcome to PISETH AI",
@@ -108,16 +125,15 @@ fun AIChatScreen(
                         fontWeight = FontWeight.Bold
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
 
                     Text(
                         "សួរសំណួរអំពីអាជីវកម្មរបស់អ្នក",
-                        color = ChatMuted,
-                        fontSize = 14.sp
+                        color = ChatMuted
                     )
 
                     Text(
-                        "Ask anything about your business.",
+                        "AI អាចប្រើទិន្នន័យអាជីវកម្មរបស់អ្នក",
                         color = ChatMuted,
                         fontSize = 12.sp
                     )
@@ -135,12 +151,11 @@ fun AIChatScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement =
-                            if (message.isUser) {
-                                Arrangement.End
-                            } else {
-                                Arrangement.Start
-                            }
+                        horizontalArrangement = if (message.isUser) {
+                            Arrangement.End
+                        } else {
+                            Arrangement.Start
+                        }
                     ) {
                         Surface(
                             color = if (message.isUser) {
@@ -179,14 +194,11 @@ fun AIChatScreen(
                 text = errorMessage,
                 color = Color(0xFFFF7777),
                 fontSize = 12.sp,
-                modifier = Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = 4.dp
-                )
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
-        // INPUT AREA
+        // INPUT
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -217,33 +229,21 @@ fun AIChatScreen(
                 ),
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Send
-                ),
-                keyboardActions = KeyboardActions(
-                    onSend = {
-                        keyboard?.hide()
-                        // Send using the button below.
-                    }
                 )
             )
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(8.dp))
 
             Button(
                 onClick = {
                     val question = input.trim()
 
-                    if (
-                        question.isNotEmpty() &&
-                        !isSending
-                    ) {
+                    if (question.isNotEmpty() && !isSending) {
                         input = ""
                         errorMessage = ""
 
                         messages.add(
-                            ChatMessage(
-                                text = question,
-                                isUser = true
-                            )
+                            ChatMessage(question, true)
                         )
 
                         isSending = true
@@ -253,23 +253,21 @@ fun AIChatScreen(
                             try {
                                 val answer = AIChatApi.sendMessage(
                                     message = question,
-                                    language = "km"
+                                    language = "km",
+                                    businessContext = businessContext
                                 )
 
                                 messages.add(
-                                    ChatMessage(
-                                        text = answer,
-                                        isUser = false
-                                    )
+                                    ChatMessage(answer, false)
                                 )
                             } catch (e: Exception) {
-                                errorMessage =
-                                    e.message ?: "Unable to connect to AI."
+                                errorMessage = e.message
+                                    ?: "Unable to connect to AI."
 
                                 messages.add(
                                     ChatMessage(
-                                        text = "សូមអភ័យទោស។ មិនអាចទទួលចម្លើយពី AI បានទេ។ សូមព្យាយាមម្ដងទៀត។",
-                                        isUser = false
+                                        "សូមអភ័យទោស។ មិនអាចទទួលចម្លើយពី AI បានទេ។ សូមព្យាយាមម្ដងទៀត។",
+                                        false
                                     )
                                 )
                             } finally {
@@ -283,16 +281,9 @@ fun AIChatScreen(
                     containerColor = ChatGold,
                     contentColor = Color.Black
                 ),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(
-                    horizontal = 16.dp,
-                    vertical = 14.dp
-                )
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text(
-                    "Send",
-                    fontWeight = FontWeight.Bold
-                )
+                Text("Send", fontWeight = FontWeight.Bold)
             }
         }
     }
