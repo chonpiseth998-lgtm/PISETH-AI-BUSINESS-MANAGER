@@ -1,6 +1,5 @@
-package com.piseth.businessmanager.subscription
 
-import android.content.Context
+package com.piseth.businessmanager.subscription
 
 object FeatureAccessManager {
 
@@ -8,8 +7,7 @@ object FeatureAccessManager {
      * Get the current user's subscription plan.
      */
     fun getCurrentPlan(): SubscriptionPlan {
-        val tier = SubscriptionManager.getCurrentPlan()
-        return PlanCatalog.getPlan(tier)
+        return SubscriptionManager.getCurrentPlan()
     }
 
     /**
