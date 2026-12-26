@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager.subscription
 
 import android.content.Context
@@ -12,6 +13,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.util.Calendar
+import java.util.Locale
 
 enum class SubscriptionStatus {
     ACTIVE,
@@ -37,6 +40,10 @@ object SubscriptionManager {
     private const val PREF_START = "start_date"
     private const val PREF_EXPIRY = "expiry_date"
     private const val PREF_LICENSE = "encrypted_license"
+
+    // AI Chat monthly usage
+    private const val PREF_AI_CHAT_USAGE = "ai_chat_monthly_usage"
+    private const val PREF_AI_CHAT_MONTH = "ai_chat_usage_month"
 
     private var subscription = UserSubscription()
     private var preferences: SharedPreferences? = null
@@ -90,6 +97,8 @@ object SubscriptionManager {
         initialized = true
         refreshStatus()
         saveSubscription()
+
+        refreshMonthlyAIChatUsage()
     }
 
     fun getSubscription(): UserSubscription {
@@ -127,6 +136,131 @@ object SubscriptionManager {
         }
     }
 
+    // -----------------------------------------
+    // AI CHAT MONTHLY USAGE MANAGEMENT
+    // -----------------------------------------
+
+    private fun getCurrentMonthKey(): String {
+        val calendar = Calendar.getInstance()
+
+        val year = calendar.get(Calendar.YEAR)
+        val month = calendar.get(Calendar.MONTH) + 1
+
+        return String.format(
+            Locale.US,
+            "%04d-%02d",
+            year,
+            month
+        )
+    }
+
+    @Synchronized
+    private fun refreshMonthlyAIChatUsage() {
+        val prefs = preferences ?: return
+
+        val currentMonth = getCurrentMonthKey()
+        val savedMonth = prefs.getString(
+            PREF_AI_CHAT_MONTH,
+            ""
+        )
+
+        if (savedMonth != currentMonth) {
+            prefs.edit()
+                .putString(PREF_AI_CHAT_MONTH, currentMonth)
+                .putInt(PREF_AI_CHAT_USAGE, 0)
+                .apply()
+        }
+    }
+
+    @Synchronized
+    fun getMonthlyAIChatUsage(): Int {
+        refreshMonthlyAIChatUsage()
+
+        return preferences?.getInt(
+            PREF_AI_CHAT_USAGE,
+            0
+        ) ?: 0
+    }
+
+    fun getMonthlyAIChatLimit(): Int {
+        refreshStatus()
+        return getCurrentPlan().maxAiChatsPerMonth
+    }
+
+    fun getRemainingAIChats(): Int {
+        val limit = getMonthlyAIChatLimit()
+
+        // -1 means unlimited
+        if (limit < 0) return -1
+
+        val remaining = limit - getMonthlyAIChatUsage()
+
+        return maxOf(0, remaining)
+    }
+
+    fun canUseAIChat(): Boolean {
+        refreshStatus()
+
+        if (!isFeatureAvailable(PlanFeature.AI_CHAT)) {
+            return false
+        }
+
+        val limit = getMonthlyAIChatLimit()
+
+        // Unlimited plan
+        if (limit < 0) return true
+
+        return getMonthlyAIChatUsage() < limit
+    }
+
+    /**
+     * Call this only after an AI Chat request succeeds.
+     * Returns false when the monthly limit has been reached.
+     */
+    @Synchronized
+    fun recordSuccessfulAIChat(): Boolean {
+        if (!canUseAIChat()) return false
+
+        refreshMonthlyAIChatUsage()
+
+        val prefs = preferences ?: return false
+
+        val currentUsage = prefs.getInt(
+            PREF_AI_CHAT_USAGE,
+            0
+        )
+
+        val limit = getMonthlyAIChatLimit()
+
+        if (limit >= 0 && currentUsage >= limit) {
+            return false
+        }
+
+        prefs.edit()
+            .putInt(
+                PREF_AI_CHAT_USAGE,
+                currentUsage + 1
+            )
+            .apply()
+
+        return true
+    }
+
+    fun getAIChatUsageMessage(): String {
+        val used = getMonthlyAIChatUsage()
+        val limit = getMonthlyAIChatLimit()
+
+        return if (limit < 0) {
+            "AI Chat Usage: $used / Unlimited"
+        } else {
+            "AI Chat Usage: $used / $limit"
+        }
+    }
+
+    // -----------------------------------------
+    // LICENSE MANAGEMENT
+    // -----------------------------------------
+
     fun activateLicense(
         planTier: PlanTier,
         licenseKey: String,
@@ -153,9 +287,6 @@ object SubscriptionManager {
         return true
     }
 
-    /**
-     * Save license information returned by the backend.
-     */
     fun updateFromApi(
         context: Context,
         licenseKey: String,
@@ -304,7 +435,9 @@ object SubscriptionManager {
         }
     }
 
-    // Android Keystore encryption for the license key.
+    // -----------------------------------------
+    // ANDROID KEYSTORE ENCRYPTION
+    // -----------------------------------------
 
     private fun getEncryptionKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore")
