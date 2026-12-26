@@ -84,6 +84,50 @@ fun BusinessApp(dao: BusinessDao) {
     val income = incomes.sumOf { it.amount }
     val expense = expenses.sumOf { it.amount }
 
+    // V5.2: CONNECT AI CHAT TO REAL BUSINESS DATA
+    val businessContext = remember(incomes, expenses) {
+        buildString {
+            appendLine("Currency: USD")
+            appendLine(
+                "Total income: ${
+                    String.format(Locale.US, "%.2f", income)
+                }"
+            )
+            appendLine(
+                "Total expenses: ${
+                    String.format(Locale.US, "%.2f", expense)
+                }"
+            )
+            appendLine(
+                "Net profit/loss: ${
+                    String.format(Locale.US, "%.2f", income - expense)
+                }"
+            )
+
+            appendLine("Income records:")
+            incomes.sortedByDescending { it.createdAt }
+                .take(20)
+                .forEach {
+                    appendLine(
+                        "${it.title}: ${
+                            String.format(Locale.US, "%.2f", it.amount)
+                        }"
+                    )
+                }
+
+            appendLine("Expense records:")
+            expenses.sortedByDescending { it.createdAt }
+                .take(20)
+                .forEach {
+                    appendLine(
+                        "${it.title}: ${
+                            String.format(Locale.US, "%.2f", it.amount)
+                        }"
+                    )
+                }
+        }.take(4500)
+    }
+
     val outstandingDebt = debts.sumOf {
         (it.amount - it.paidAmount).coerceAtLeast(0.0)
     }
@@ -309,7 +353,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V4.0 BUSINESS REPORTS
                 "Reports" -> {
                     Box(
                         modifier = Modifier
@@ -323,7 +366,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V5.0 AI BUSINESS ADVISOR
                 "AI Advisor" -> {
                     Box(
                         modifier = Modifier
@@ -337,7 +379,7 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V5.1 AI CHAT
+                // V5.2 AI CHAT WITH DATABASE CONTEXT
                 "AI Chat" -> {
                     Box(
                         modifier = Modifier
@@ -345,8 +387,9 @@ fun BusinessApp(dao: BusinessDao) {
                             .padding(padding)
                     ) {
                         AIChatScreen(
+                            businessContext = businessContext,
                             onBack = {
-                                page = "Home"
+                                page = "AI Advisor"
                             }
                         )
                     }
