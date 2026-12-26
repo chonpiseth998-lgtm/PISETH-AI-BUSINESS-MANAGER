@@ -25,6 +25,8 @@ import com.piseth.businessmanager.data.*
 import com.piseth.businessmanager.subscription.LicenseApi
 import com.piseth.businessmanager.subscription.LicenseScreen
 import com.piseth.businessmanager.subscription.SubscriptionManager
+import com.piseth.businessmanager.subscription.FeatureGateScreen
+import com.piseth.businessmanager.subscription.PlanFeature
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -452,19 +454,26 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V5.2 AI CHAT
+                // V6.0: AI CHAT WITH SUBSCRIPTION FEATURE LOCK
                 "AI Chat" -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding)
                     ) {
-                        AIChatScreen(
-                            businessContext = businessContext,
-                            onBack = {
-                                page = "Menu"
+                        FeatureGateScreen(
+                            feature = PlanFeature.AI_CHAT,
+                            onUpgrade = {
+                                page = "License"
                             }
-                        )
+                        ) {
+                            AIChatScreen(
+                                businessContext = businessContext,
+                                onBack = {
+                                    page = "Menu"
+                                }
+                            )
+                        }
                     }
                 }
 
