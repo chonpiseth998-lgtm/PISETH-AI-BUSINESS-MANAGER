@@ -84,7 +84,7 @@ fun BusinessApp(dao: BusinessDao) {
     val income = incomes.sumOf { it.amount }
     val expense = expenses.sumOf { it.amount }
 
-    // V5.2: CONNECT AI CHAT TO REAL BUSINESS DATA
+    // V5.2: AI CHAT WITH REAL BUSINESS DATA
     val businessContext = remember(incomes, expenses) {
         buildString {
             appendLine("Currency: USD")
@@ -186,6 +186,7 @@ fun BusinessApp(dao: BusinessDao) {
                         "AI Advisor",
                         "AI Chat",
                         "Financial",
+                        "AI Intelligence",
                         "Backup"
                     )
 
@@ -204,6 +205,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "AI Advisor" -> Icons.Default.AutoAwesome
                                         "AI Chat" -> Icons.Default.Chat
                                         "Financial" -> Icons.Default.Calculate
+                                        "AI Intelligence" -> Icons.Default.TrendingUp
                                         else -> Icons.Default.Backup
                                     },
                                     contentDescription = item
@@ -220,6 +222,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "AI Advisor" -> "AI Advisor"
                                         "AI Chat" -> "AI Chat"
                                         "Financial" -> "ហិរញ្ញវត្ថុ"
+                                        "AI Intelligence" -> "AI Insight"
                                         else -> "Backup"
                                     },
                                     fontSize = 10.sp
@@ -402,6 +405,20 @@ fun BusinessApp(dao: BusinessDao) {
                             .padding(padding)
                     ) {
                         DSRCalculatorScreen()
+                    }
+                }
+
+                // V5.3 AI BUSINESS INTELLIGENCE
+                "AI Intelligence" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        FinancialIntelligenceScreen(
+                            incomes = incomes,
+                            expenses = expenses
+                        )
                     }
                 }
 
