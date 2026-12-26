@@ -3,12 +3,23 @@ from pydantic import BaseModel, Field
 from typing import List, Literal
 from datetime import datetime
 
+# Import AI Chat router
+from ai_chat import router as ai_chat_router
+
+
 app = FastAPI(
     title="PISETH AI BUSINESS MANAGER",
-    version="5.0.0",
-    description="AI Business Advisor Backend API"
+    version="5.1.0",
+    description="AI Business Advisor and AI Chat Backend API"
 )
 
+# Connect AI Chat API
+app.include_router(ai_chat_router)
+
+
+# ==============================
+# BUSINESS ADVISOR MODELS
+# ==============================
 
 class IncomeItem(BaseModel):
     title: str = ""
@@ -40,14 +51,22 @@ class AdvisorResponse(BaseModel):
     generated_at: str
 
 
+# ==============================
+# HOME API
+# ==============================
+
 @app.get("/")
 def home():
     return {
         "status": "online",
         "project": "PISETH AI BUSINESS MANAGER",
-        "version": "5.0.0"
+        "version": "5.1.0"
     }
 
+
+# ==============================
+# HEALTH CHECK
+# ==============================
 
 @app.get("/health")
 def health():
@@ -56,6 +75,10 @@ def health():
         "service": "AI Business Advisor Backend"
     }
 
+
+# ==============================
+# BUSINESS ADVISOR API
+# ==============================
 
 @app.post("/ai/advisor", response_model=AdvisorResponse)
 def analyze_business(data: AdvisorRequest):
@@ -101,10 +124,12 @@ def analyze_business(data: AdvisorRequest):
             recommendations.append(
                 "អាជីវកម្មកំពុងមានប្រាក់ចំណេញ។ បន្តតាមដានលទ្ធផល។"
             )
+
         elif net_profit < 0:
             recommendations.append(
                 "អាជីវកម្មកំពុងខាតបង់។ សូមពិនិត្យចំណាយ និងចំណូលឡើងវិញ។"
             )
+
         else:
             recommendations.append(
                 "ចំណូល និងចំណាយស្មើគ្នា។ គួរពិនិត្យឱកាសបង្កើនប្រាក់ចំណេញ។"
@@ -131,10 +156,12 @@ def analyze_business(data: AdvisorRequest):
             recommendations.append(
                 "Your business is profitable. Continue monitoring performance."
             )
+
         elif net_profit < 0:
             recommendations.append(
                 "Your business is operating at a loss. Review income and expenses."
             )
+
         else:
             recommendations.append(
                 "Income and expenses are equal. Look for opportunities to improve profit."
