@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager.subscription
 
 import android.content.Context
@@ -75,6 +74,7 @@ object SubscriptionManager {
         }
 
         val encryptedKey = prefs.getString(PREF_LICENSE, null)
+
         val licenseKey = encryptedKey?.let {
             decryptLicenseKey(it)
         }
@@ -95,9 +95,9 @@ object SubscriptionManager {
         )
 
         initialized = true
+
         refreshStatus()
         saveSubscription()
-
         refreshMonthlyAIChatUsage()
     }
 
@@ -159,6 +159,7 @@ object SubscriptionManager {
         val prefs = preferences ?: return
 
         val currentMonth = getCurrentMonthKey()
+
         val savedMonth = prefs.getString(
             PREF_AI_CHAT_MONTH,
             ""
@@ -190,7 +191,6 @@ object SubscriptionManager {
     fun getRemainingAIChats(): Int {
         val limit = getMonthlyAIChatLimit()
 
-        // -1 means unlimited
         if (limit < 0) return -1
 
         val remaining = limit - getMonthlyAIChatUsage()
@@ -207,15 +207,13 @@ object SubscriptionManager {
 
         val limit = getMonthlyAIChatLimit()
 
-        // Unlimited plan
         if (limit < 0) return true
 
         return getMonthlyAIChatUsage() < limit
     }
 
     /**
-     * Call this only after an AI Chat request succeeds.
-     * Returns false when the monthly limit has been reached.
+     * Call only after an AI Chat request succeeds.
      */
     @Synchronized
     fun recordSuccessfulAIChat(): Boolean {
@@ -272,6 +270,7 @@ object SubscriptionManager {
         if (planTier == PlanTier.BASIC) return false
 
         val now = System.currentTimeMillis()
+
         val durationMillis = durationDays.toLong() *
             24L * 60L * 60L * 1000L
 
@@ -350,6 +349,7 @@ object SubscriptionManager {
         }
 
         val now = System.currentTimeMillis()
+
         val currentExpiry = subscription.expiryDate ?: now
         val baseDate = maxOf(now, currentExpiry)
 
@@ -378,6 +378,7 @@ object SubscriptionManager {
         refreshStatus()
 
         val expiry = subscription.expiryDate ?: return 0L
+
         val remaining = expiry - System.currentTimeMillis()
 
         if (remaining <= 0L) return 0L
@@ -388,12 +389,15 @@ object SubscriptionManager {
     private fun refreshStatus() {
         val expiry = subscription.expiryDate ?: return
 
-        if (System.currentTimeMillis() >= expiry &&
+        if (
+            System.currentTimeMillis() >= expiry &&
             subscription.status != SubscriptionStatus.EXPIRED
         ) {
+
             subscription = subscription.copy(
                 status = SubscriptionStatus.EXPIRED
             )
+
             saveSubscription()
         }
     }
@@ -405,6 +409,9 @@ object SubscriptionManager {
             encryptLicenseKey(it)
         }
 
+        // Fix Kotlin Smart Cast issue
+        val expiryDate = subscription.expiryDate
+
         prefs.edit()
             .putString(PREF_PLAN, subscription.planTier.name)
             .putString(PREF_STATUS, subscription.status.name)
@@ -412,11 +419,14 @@ object SubscriptionManager {
             .putString(PREF_LICENSE, encryptedKey)
             .apply()
 
-        if (subscription.expiryDate != null) {
+        if (expiryDate != null) {
+
             prefs.edit()
-                .putLong(PREF_EXPIRY, subscription.expiryDate)
+                .putLong(PREF_EXPIRY, expiryDate)
                 .apply()
+
         } else {
+
             prefs.edit()
                 .remove(PREF_EXPIRY)
                 .apply()
@@ -425,7 +435,9 @@ object SubscriptionManager {
 
     private fun parseServerDate(value: String): Long? {
         return try {
-            OffsetDateTime.parse(value).toInstant().toEpochMilli()
+            OffsetDateTime.parse(value)
+                .toInstant()
+                .toEpochMilli()
         } catch (_: Exception) {
             try {
                 Instant.parse(value).toEpochMilli()
@@ -467,6 +479,7 @@ object SubscriptionManager {
             .build()
 
         generator.init(specification)
+
         return generator.generateKey()
     }
 
@@ -489,6 +502,7 @@ object SubscriptionManager {
                 combined,
                 Base64.NO_WRAP
             )
+
         } catch (_: Exception) {
             null
         }
@@ -502,6 +516,7 @@ object SubscriptionManager {
             )
 
             val iv = combined.copyOfRange(0, 12)
+
             val encrypted = combined.copyOfRange(
                 12,
                 combined.size
@@ -519,6 +534,7 @@ object SubscriptionManager {
                 cipher.doFinal(encrypted),
                 Charsets.UTF_8
             )
+
         } catch (_: Exception) {
             null
         }
