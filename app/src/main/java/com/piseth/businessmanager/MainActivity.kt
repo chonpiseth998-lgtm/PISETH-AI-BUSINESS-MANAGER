@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -18,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.*
@@ -37,6 +41,13 @@ data class RecordRow(
     val amount: Double,
     val isIncome: Boolean,
     val createdAt: Long
+)
+
+data class BusinessMenuItem(
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val page: String
 )
 
 class MainActivity : ComponentActivity() {
@@ -175,73 +186,74 @@ fun BusinessApp(dao: BusinessDao) {
                     )
                 )
             },
+
+            // V5.4: ONLY HOME AND MENU
             bottomBar = {
-                NavigationBar {
-                    val navigationItems = listOf(
-                        "Home",
-                        "Records",
-                        "Debts",
-                        "Customers",
-                        "Reports",
-                        "AI Advisor",
-                        "AI Chat",
-                        "Financial",
-                        "AI Intelligence",
-                        "Backup"
+                NavigationBar(
+                    containerColor = Color(0xFFF1EAF8)
+                ) {
+                    NavigationBarItem(
+                        selected = page == "Home",
+                        onClick = { page = "Home" },
+                        icon = {
+                            Icon(
+                                Icons.Default.Home,
+                                contentDescription = "Home"
+                            )
+                        },
+                        label = {
+                            Text("ដើម")
+                        }
                     )
 
-                    navigationItems.forEach { item ->
-                        NavigationBarItem(
-                            selected = page == item,
-                            onClick = { page = item },
-                            icon = {
-                                Icon(
-                                    imageVector = when (item) {
-                                        "Home" -> Icons.Default.Home
-                                        "Records" -> Icons.Default.ReceiptLong
-                                        "Debts" -> Icons.Default.People
-                                        "Customers" -> Icons.Default.Person
-                                        "Reports" -> Icons.Default.BarChart
-                                        "AI Advisor" -> Icons.Default.AutoAwesome
-                                        "AI Chat" -> Icons.Default.Chat
-                                        "Financial" -> Icons.Default.Calculate
-                                        "AI Intelligence" -> Icons.Default.TrendingUp
-                                        else -> Icons.Default.Backup
-                                    },
-                                    contentDescription = item
-                                )
-                            },
-                            label = {
-                                Text(
-                                    when (item) {
-                                        "Home" -> "ដើម"
-                                        "Records" -> "កំណត់ត្រា"
-                                        "Debts" -> "បំណុល"
-                                        "Customers" -> "អតិថិជន"
-                                        "Reports" -> "របាយការណ៍"
-                                        "AI Advisor" -> "AI Advisor"
-                                        "AI Chat" -> "AI Chat"
-                                        "Financial" -> "ហិរញ្ញវត្ថុ"
-                                        "AI Intelligence" -> "AI Insight"
-                                        else -> "Backup"
-                                    },
-                                    fontSize = 10.sp
-                                )
-                            }
-                        )
-                    }
+                    NavigationBarItem(
+                        selected = page != "Home",
+                        onClick = { page = "Menu" },
+                        icon = {
+                            Icon(
+                                Icons.Default.Menu,
+                                contentDescription = "Menu"
+                            )
+                        },
+                        label = {
+                            Text("Menu")
+                        }
+                    )
                 }
             },
+
             containerColor = Bg
         ) { padding ->
 
             when (page) {
+
                 "Home" -> HomeScreen(
-                    padding, income, expense, outstandingDebt, money
+                    padding,
+                    income,
+                    expense,
+                    outstandingDebt,
+                    money
                 )
 
+                // V5.4 UNIFIED MENU
+                "Menu" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        BusinessMenuScreen(
+                            onNavigate = { selectedPage ->
+                                page = selectedPage
+                            }
+                        )
+                    }
+                }
+
                 "Records" -> RecordsScreen(
-                    padding, records, money
+                    padding,
+                    records,
+                    money
                 ) { title, amount, isIncome ->
                     scope.launch {
                         if (isIncome) {
@@ -382,7 +394,7 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V5.2 AI CHAT WITH DATABASE CONTEXT
+                // V5.2 AI CHAT
                 "AI Chat" -> {
                     Box(
                         modifier = Modifier
@@ -392,7 +404,7 @@ fun BusinessApp(dao: BusinessDao) {
                         AIChatScreen(
                             businessContext = businessContext,
                             onBack = {
-                                page = "AI Advisor"
+                                page = "Menu"
                             }
                         )
                     }
@@ -433,11 +445,16 @@ fun BusinessApp(dao: BusinessDao) {
                 }
 
                 else -> HomeScreen(
-                    padding, income, expense, outstandingDebt, money
+                    padding,
+                    income,
+                    expense,
+                    outstandingDebt,
+                    money
                 )
             }
         }
 
+        // PAYMENT RECEIPT
         receiptData?.let { receipt ->
             AlertDialog(
                 onDismissRequest = {
@@ -549,6 +566,214 @@ fun BusinessApp(dao: BusinessDao) {
                         Text("យល់ព្រម / OK")
                     }
                 }
+            )
+        }
+    }
+}
+
+// =================================
+// V5.4 BUSINESS MENU SCREEN
+// =================================
+
+@Composable
+fun BusinessMenuScreen(
+    onNavigate: (String) -> Unit
+) {
+    val menuItems = listOf(
+        BusinessMenuItem(
+            "Records",
+            "ចំណូល និងចំណាយ",
+            Icons.Default.ReceiptLong,
+            "Records"
+        ),
+        BusinessMenuItem(
+            "Debts",
+            "គ្រប់គ្រងបំណុល",
+            Icons.Default.AccountBalanceWallet,
+            "Debts"
+        ),
+        BusinessMenuItem(
+            "Customers",
+            "គ្រប់គ្រងអតិថិជន",
+            Icons.Default.People,
+            "Customers"
+        ),
+        BusinessMenuItem(
+            "Reports",
+            "របាយការណ៍អាជីវកម្ម",
+            Icons.Default.BarChart,
+            "Reports"
+        ),
+        BusinessMenuItem(
+            "AI Advisor",
+            "ដំបូន្មានអាជីវកម្ម",
+            Icons.Default.AutoAwesome,
+            "AI Advisor"
+        ),
+        BusinessMenuItem(
+            "AI Chat",
+            "ជជែកជាមួយ AI",
+            Icons.Default.Chat,
+            "AI Chat"
+        ),
+        BusinessMenuItem(
+            "Financial",
+            "គណនាហិរញ្ញវត្ថុ និង DSR",
+            Icons.Default.Calculate,
+            "Financial"
+        ),
+        BusinessMenuItem(
+            "AI Insight",
+            "វិភាគ និងព្យាករណ៍ហិរញ្ញវត្ថុ",
+            Icons.Default.TrendingUp,
+            "AI Intelligence"
+        ),
+        BusinessMenuItem(
+            "Backup",
+            "រក្សាទុក និងស្ដារទិន្នន័យ",
+            Icons.Default.Backup,
+            "Backup"
+        )
+    )
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(
+            top = 20.dp,
+            bottom = 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text(
+                "មុខងារទាំងអស់",
+                fontSize = 25.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy
+            )
+
+            Text(
+                "ALL BUSINESS FEATURES",
+                fontSize = 12.sp,
+                color = Color.Gray,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Navy
+                ),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Apps,
+                        contentDescription = null,
+                        tint = Gold,
+                        modifier = Modifier.size(38.dp)
+                    )
+
+                    Spacer(Modifier.width(14.dp))
+
+                    Column {
+                        Text(
+                            "PISETH AI BUSINESS",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Text(
+                            "All-in-One Management System",
+                            color = Gold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+
+        gridItems(menuItems) { item ->
+            BusinessMenuCard(
+                item = item,
+                onClick = {
+                    onNavigate(item.page)
+                }
+            )
+        }
+    }
+}
+
+// =================================
+// MENU CARD
+// =================================
+
+@Composable
+fun BusinessMenuCard(
+    item: BusinessMenuItem,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(145.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 2.dp
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    item.icon,
+                    contentDescription = item.title,
+                    tint = Gold,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                item.title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = Navy,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                item.subtitle,
+                fontSize = 10.sp,
+                color = Color.Gray,
+                textAlign = TextAlign.Center,
+                maxLines = 2
             )
         }
     }
