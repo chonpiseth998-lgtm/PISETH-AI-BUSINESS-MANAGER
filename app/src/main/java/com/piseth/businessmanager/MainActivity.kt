@@ -61,7 +61,6 @@ class MainActivity : ComponentActivity() {
             .getDatabase(applicationContext)
             .businessDao()
 
-        // V6.0: Initialize saved subscription
         SubscriptionManager.initialize(applicationContext)
 
         setContent {
@@ -79,12 +78,10 @@ fun BusinessApp(dao: BusinessDao) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // V6.0: Auto subscription verification state
     var subscriptionCheckMessage by remember {
         mutableStateOf<String?>(null)
     }
 
-    // V6.0: Automatically verify saved license on app startup
     LaunchedEffect(Unit) {
 
         val savedKey = SubscriptionManager.getSavedLicenseKey()
@@ -135,7 +132,6 @@ fun BusinessApp(dao: BusinessDao) {
     val income = incomes.sumOf { it.amount }
     val expense = expenses.sumOf { it.amount }
 
-    // V5.2: AI CHAT WITH REAL BUSINESS DATA
     val businessContext = remember(incomes, expenses) {
         buildString {
             appendLine("Currency: USD")
@@ -181,7 +177,6 @@ fun BusinessApp(dao: BusinessDao) {
                         }"
                     )
                 }
-
         }.take(4500)
     }
 
@@ -237,7 +232,6 @@ fun BusinessApp(dao: BusinessDao) {
                 )
             },
 
-            // V5.4: ONLY HOME AND MENU
             bottomBar = {
                 NavigationBar(
                     containerColor = Color(0xFFF1EAF8)
@@ -287,7 +281,6 @@ fun BusinessApp(dao: BusinessDao) {
                     money
                 )
 
-                // V5.4 UNIFIED MENU
                 "Menu" -> {
                     Box(
                         modifier = Modifier
@@ -454,12 +447,8 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V6.0: AI CHAT WITH SUBSCRIPTION FEATURE LOCK
-                "AI Chat"AIChatScreen(
-    businessContext = businessContext,
-    onBack = { page = "Menu" },
-    onUpgrade = { page = "License" }
-) -> {
+                // V6.0 AI CHAT WITH FEATURE LOCK AND USAGE LIMIT
+                "AI Chat" -> {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -475,6 +464,9 @@ fun BusinessApp(dao: BusinessDao) {
                                 businessContext = businessContext,
                                 onBack = {
                                     page = "Menu"
+                                },
+                                onUpgrade = {
+                                    page = "License"
                                 }
                             )
                         }
@@ -491,7 +483,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V5.3 AI BUSINESS INTELLIGENCE
                 "AI Intelligence" -> {
                     Box(
                         modifier = Modifier
@@ -515,7 +506,6 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
-                // V6.0 LICENSE & SUBSCRIPTION
                 "License" -> {
                     Box(
                         modifier = Modifier
