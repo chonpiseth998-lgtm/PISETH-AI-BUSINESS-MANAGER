@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager
 
 import androidx.compose.foundation.background
@@ -14,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.Income
 import com.piseth.businessmanager.data.Expense
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.util.Locale
 
 private val AdvisorGold = Color(0xFFD6AD55)
@@ -28,6 +31,12 @@ fun AIAdvisorScreen(
 ) {
     var language by remember { mutableStateOf("KH") }
 
+    var isLoading by remember { mutableStateOf(false) }
+    var onlineResult by remember { mutableStateOf<JSONObject?>(null) }
+    var onlineError by remember { mutableStateOf<String?>(null) }
+
+    val scope = rememberCoroutineScope()
+
     val totalIncome = incomes.sumOf { it.amount }
     val totalExpense = expenses.sumOf { it.amount }
     val profit = totalIncome - totalExpense
@@ -36,7 +45,7 @@ fun AIAdvisorScreen(
         totalExpense / totalIncome * 100
     } else 0.0
 
-    val expenseGroups = expenses.groupBy { 
+    val expenseGroups = expenses.groupBy {
         it.category.ifBlank { "Other" }
     }
 
@@ -92,6 +101,19 @@ fun AIAdvisorScreen(
         }
     }
 
+    val onlineRecommendations = remember(onlineResult) {
+        val array = onlineResult?.optJSONArray("recommendations")
+        if (array == null) {
+            emptyList()
+        } else {
+            (0 until array.length()).mapNotNull { index ->
+                array.optString(index).takeIf {
+                    it.isNotBlank() && it != "null"
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -100,6 +122,7 @@ fun AIAdvisorScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+
         Text(
             "AI Business Advisor",
             color = AdvisorGold,
@@ -205,6 +228,185 @@ fun AIAdvisorScreen(
             }
         }
 
+        // Online AI Analysis
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = AdvisorPanel
+            ),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    if (language == "KH")
+                        "Online AI Business Analysis"
+                    else
+                        "Online AI Business Analysis",
+                    color = AdvisorGold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    if (language == "KH")
+                        "បញ្ជូនទិន្នន័យអាជីវកម្មទៅ Backend ដើម្បីទទួលការវិភាគ។"
+                    else
+                        "Send your business records to the online backend for analysis.",
+                    color = Color.LightGray,
+                    fontSize = 13.sp
+                )
+
+                Button(
+                    onClick = {
+                        scope.launch {
+                            isLoading = true
+                            onlineError = null
+                            onlineResult = null
+
+                            try {
+                                onlineResult = AIAdvisorApi.analyze(
+                                    incomes = incomes,
+                                    expenses = expenses,
+                                    language = if (language == "KH") "km" else "en"
+                                )
+                            } catch (e: Exception) {
+                                onlineError = e.message
+                                    ?: "Unable to connect to backend."
+                            } finally {
+                                isLoading = false
+                            }
+                        }
+                    },
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdvisorGold,
+                        contentColor = Color.Black
+                    )
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.Black,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (language == "KH") "កំពុងវិភាគ..."
+                            else "Analyzing..."
+                        )
+                    } else {
+                        Text(
+                            if (language == "KH")
+                                "វិភាគជាមួយ Online AI"
+                            else
+                                "Analyze with Online AI",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                if (onlineResult != null) {
+                    Text(
+                        if (language == "KH")
+                            "ការវិភាគពី Backend បានជោគជ័យ"
+                        else
+                            "Backend Analysis Successful",
+                        color = AdvisorGreen,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    val result = onlineResult!!
+
+                    val serverIncome =
+                        result.optDouble("total_income", totalIncome)
+
+                    val serverExpense =
+                        result.optDouble("total_expense", totalExpense)
+
+                    val serverProfit =
+                        result.optDouble("net_profit", profit)
+
+                    val serverRatio =
+                        result.optDouble("expense_ratio", expenseRatio)
+
+                    val serverCategory =
+                        result.optString(
+                            "highest_expense_category",
+                            highestCategory
+                        )
+
+                    Text(
+                        (if (language == "KH") "ចំណូល៖ " else "Income: ") +
+                            String.format(Locale.US, "$%,.2f", serverIncome),
+                        color = AdvisorGreen
+                    )
+
+                    Text(
+                        (if (language == "KH") "ចំណាយ៖ " else "Expenses: ") +
+                            String.format(Locale.US, "$%,.2f", serverExpense),
+                        color = AdvisorRed
+                    )
+
+                    Text(
+                        (if (language == "KH") "ចំណេញ/ខាត៖ " else "Net Profit/Loss: ") +
+                            String.format(Locale.US, "$%,.2f", serverProfit),
+                        color = if (serverProfit >= 0) AdvisorGreen else AdvisorRed
+                    )
+
+                    Text(
+                        (if (language == "KH") "សមាមាត្រចំណាយ៖ " else "Expense Ratio: ") +
+                            String.format(Locale.US, "%.2f%%", serverRatio),
+                        color = Color.White
+                    )
+
+                    Text(
+                        (if (language == "KH") "ចំណាយខ្ពស់បំផុត៖ " else "Highest Expense: ") +
+                            serverCategory,
+                        color = AdvisorGold
+                    )
+
+                    if (onlineRecommendations.isNotEmpty()) {
+                        Divider(color = Color.DarkGray)
+
+                        Text(
+                            if (language == "KH")
+                                "យោបល់ពី Backend"
+                            else
+                                "Backend Recommendations",
+                            color = AdvisorGold,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        onlineRecommendations.forEachIndexed { index, advice ->
+                            Text(
+                                "${index + 1}. $advice",
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+
+                if (onlineError != null) {
+                    Text(
+                        (if (language == "KH")
+                            "ការភ្ជាប់បរាជ័យ៖ "
+                        else
+                            "Connection failed: ") + onlineError,
+                        color = AdvisorRed,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        // Existing Local Recommendations
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -236,9 +438,9 @@ fun AIAdvisorScreen(
 
         Text(
             if (language == "KH")
-                "ចំណាំ៖ នេះជាការវិភាគស្វ័យប្រវត្តិដំបូង មិនទាន់ជាការវិភាគដោយ AI Online ទេ។"
+                "ចំណាំ៖ ការវិភាគ Online ប្រើ Backend V5.0។"
             else
-                "Note: This is the initial rule-based analysis, not yet an online AI service.",
+                "Note: Online analysis uses PISETH AI BUSINESS MANAGER Backend V5.0.",
             color = Color.Gray,
             fontSize = 12.sp
         )
