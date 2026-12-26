@@ -1,3 +1,4 @@
+
 package com.piseth.businessmanager
 
 import android.os.Bundle
@@ -6,9 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -703,7 +701,8 @@ fun BusinessMenuScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        gridItems(menuItems) { item ->
+        // FIXED: LazyColumn uses items(), not gridItems()
+        items(menuItems) { item ->
             BusinessMenuCard(
                 item = item,
                 onClick = {
@@ -744,8 +743,7 @@ fun BusinessMenuCard(
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier
-                    .size(48.dp),
+                modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
