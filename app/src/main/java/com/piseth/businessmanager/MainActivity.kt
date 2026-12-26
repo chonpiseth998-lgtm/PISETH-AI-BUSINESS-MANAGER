@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager
 
 import android.os.Bundle
@@ -141,6 +140,7 @@ fun BusinessApp(dao: BusinessDao) {
                         "Customers",
                         "Reports",
                         "AI Advisor",
+                        "AI Chat",
                         "Financial",
                         "Backup"
                     )
@@ -158,6 +158,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Customers" -> Icons.Default.Person
                                         "Reports" -> Icons.Default.BarChart
                                         "AI Advisor" -> Icons.Default.AutoAwesome
+                                        "AI Chat" -> Icons.Default.Chat
                                         "Financial" -> Icons.Default.Calculate
                                         else -> Icons.Default.Backup
                                     },
@@ -173,6 +174,7 @@ fun BusinessApp(dao: BusinessDao) {
                                         "Customers" -> "អតិថិជន"
                                         "Reports" -> "របាយការណ៍"
                                         "AI Advisor" -> "AI Advisor"
+                                        "AI Chat" -> "AI Chat"
                                         "Financial" -> "ហិរញ្ញវត្ថុ"
                                         else -> "Backup"
                                     },
@@ -331,6 +333,21 @@ fun BusinessApp(dao: BusinessDao) {
                         AIAdvisorScreen(
                             incomes = incomes,
                             expenses = expenses
+                        )
+                    }
+                }
+
+                // V5.1 AI CHAT
+                "AI Chat" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        AIChatScreen(
+                            onBack = {
+                                page = "Home"
+                            }
                         )
                     }
                 }
