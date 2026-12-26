@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager
 
 import android.os.Bundle
@@ -23,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.piseth.businessmanager.data.*
+import com.piseth.businessmanager.subscription.LicenseScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -442,6 +442,21 @@ fun BusinessApp(dao: BusinessDao) {
                     }
                 }
 
+                // V6.0 LICENSE & SUBSCRIPTION
+                "License" -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                    ) {
+                        LicenseScreen(
+                            onBack = {
+                                page = "Menu"
+                            }
+                        )
+                    }
+                }
+
                 else -> HomeScreen(
                     padding,
                     income,
@@ -631,6 +646,12 @@ fun BusinessMenuScreen(
             "រក្សាទុក និងស្ដារទិន្នន័យ",
             Icons.Default.Backup,
             "Backup"
+        ),
+        BusinessMenuItem(
+            "License & Subscription",
+            "Activate និងគ្រប់គ្រងសមាជិកភាព",
+            Icons.Default.CardMembership,
+            "License"
         )
     )
 
@@ -701,7 +722,6 @@ fun BusinessMenuScreen(
             Spacer(Modifier.height(8.dp))
         }
 
-        // FIXED: LazyColumn uses items(), not gridItems()
         items(menuItems) { item ->
             BusinessMenuCard(
                 item = item,
