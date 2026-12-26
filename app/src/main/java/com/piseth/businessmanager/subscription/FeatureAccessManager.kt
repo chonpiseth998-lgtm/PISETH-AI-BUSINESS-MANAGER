@@ -1,4 +1,3 @@
-
 package com.piseth.businessmanager.subscription
 
 object FeatureAccessManager {
@@ -20,9 +19,8 @@ object FeatureAccessManager {
     /**
      * Check customer creation limit.
      */
-    fun canAddCustomer(
-        currentCustomerCount: Int
-    ): Boolean {
+    fun canAddCustomer(currentCustomerCount: Int): Boolean {
+        if (currentCustomerCount < 0) return false
 
         val plan = getCurrentPlan()
 
@@ -37,9 +35,8 @@ object FeatureAccessManager {
     /**
      * Check monthly record limit.
      */
-    fun canAddMonthlyRecord(
-        currentRecordCount: Int
-    ): Boolean {
+    fun canAddMonthlyRecord(currentRecordCount: Int): Boolean {
+        if (currentRecordCount < 0) return false
 
         val plan = getCurrentPlan()
 
@@ -54,9 +51,8 @@ object FeatureAccessManager {
     /**
      * Check monthly AI chat limit.
      */
-    fun canUseAIChat(
-        currentMonthlyChatCount: Int
-    ): Boolean {
+    fun canUseAIChat(currentMonthlyChatCount: Int): Boolean {
+        if (currentMonthlyChatCount < 0) return false
 
         val plan = getCurrentPlan()
 
@@ -71,14 +67,11 @@ object FeatureAccessManager {
     /**
      * Get a readable message when access is denied.
      */
-    fun getAccessMessage(
-        feature: PlanFeature
-    ): String {
-
+    fun getAccessMessage(feature: PlanFeature): String {
         return if (hasFeature(feature)) {
             "Access granted."
         } else {
-            "មុខងារនេះត្រូវការ Subscription Plan ខ្ពស់ជាងនេះ។"
+            "មុខងារនេះត្រូវការ Subscription Plan ខ្ពស់ជាងនេះ។ សូម Upgrade Plan។"
         }
     }
 
